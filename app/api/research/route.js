@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { runResearch } from "@/lib/research";
-import { AppError } from "@/lib/errors";
+import { runResearch } from "@/lib/server/research";
+import { AppError } from "@/lib/server/errors";
 
 /* ==========================================================================
    POST /api/research

@@ -4,7 +4,7 @@ import { useState } from "react";
 import SearchForm from "./SearchForm";
 import AnswerPanel from "./AnswerPanel";
 import SourceList from "./SourceList";
-import { requestResearch } from "@/lib/api";
+import { requestResearch } from "@/lib/client/api";
 
 /* ==========================================================================
    RESEARCH ASSISTANT
