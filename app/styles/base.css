@@ -1,0 +1,42 @@
+/* ==========================================================================
+   BASE
+   Design tokens, reset, and typography. Everything else builds on this file,
+   so it must be imported first.
+   ========================================================================== */
+
+:root {
+  --bg: #0b0d09;
+  --panel: #12140f;
+  --panel-soft: #171a13;
+  --border: #262a1f;
+  --border-strong: #343a2b;
+  --text: #eceee6;
+  --text-muted: #9aa08c;
+  --accent: #c6f36b;
+  --accent-ink: #0b0d09;
+  --error: #ff9a86;
+  --radius: 14px;
+  --font-sans: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  min-height: 100vh;
+  background:
+    radial-gradient(900px 500px at 50% -10%, rgba(198, 243, 107, 0.09), transparent 70%),
+    var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}

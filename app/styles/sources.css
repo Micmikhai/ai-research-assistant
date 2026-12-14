@@ -1,0 +1,73 @@
+/* ==========================================================================
+   SOURCES
+   The numbered citation cards under an answer.
+   ========================================================================== */
+
+.source-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 10px;
+}
+
+.source-item {
+  display: flex;
+  gap: 14px;
+  padding: 14px;
+  background: var(--panel-soft);
+  border: 1px solid transparent;
+  border-radius: 10px;
+  transition: border-color 150ms ease;
+}
+
+.source-item:hover {
+  border-color: var(--border-strong);
+}
+
+.source-number {
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  background: rgba(198, 243, 107, 0.12);
+  border-radius: 6px;
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.source-content {
+  min-width: 0;
+}
+
+.source-title {
+  margin: 0 0 2px;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.source-title:hover {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.source-url {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: #6c7263;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.source-snippet {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
