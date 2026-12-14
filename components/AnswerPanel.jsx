@@ -54,8 +54,10 @@ export default function AnswerPanel({ status, question, result, error }) {
       <p className="panel-label">Answer</p>
       <p className="question-echo">{question || result.question}</p>
       <div className="answer-body">
-        {paragraphs.map((paragraph) => (
-          <p key={paragraph}>{paragraph}</p>
+        {/* Index keys are correct here: this list is static output with no
+            reordering, and a model can legitimately repeat a paragraph. */}
+        {paragraphs.map((paragraph, index) => (
+          <p key={index}>{paragraph}</p>
         ))}
       </div>
     </section>
