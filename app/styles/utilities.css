@@ -16,20 +16,326 @@
   border: 0;
 }
 
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.composer-input:focus-visible {
+  outline: none;
+}
+
+/* Slimmer scrollbars keep the side panels from feeling crowded. */
+.sidebar,
+.thread,
+.sources-rail {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
 /* --------------------------------------------------------------------------
-   Responsive
+   Tablet: sidebar + workspace, sources move below
    -------------------------------------------------------------------------- */
 
-@media (max-width: 560px) {
-  .page {
-    padding: 40px 16px 72px;
+@media (max-width: 1180px) {
+  .app-shell {
+    grid-template-columns: 220px minmax(0, 1fr);
+    grid-template-areas:
+      "sidebar workspace"
+      "sidebar sources";
+    height: auto;
+    min-height: 100vh;
+    min-height: 100dvh;
+    overflow: visible;
   }
 
-  .search-form {
+  .sidebar {
+    position: sticky;
+    top: 0;
+    align-self: start;
+  }
+
+  .workspace {
+    height: 100vh;
+    height: 100dvh;
+  }
+
+  .sources-rail {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) minmax(220px, 1fr);
+    gap: 28px;
+    align-items: start;
+    height: auto;
+    overflow: visible;
+    padding: 28px 32px 40px;
+    border-top: 1px solid var(--border);
+  }
+
+  .rail-section + .rail-section {
+    margin-top: 0;
+  }
+
+  .source-list {
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Mobile and short landscape screens:
+   single column, compact top bar, sticky composer
+   -------------------------------------------------------------------------- */
+
+@media (max-width: 820px), (max-width: 1000px) and (max-height: 500px) and (orientation: landscape) {
+  .app-shell {
+    display: flex;
     flex-direction: column;
+    min-height: 100vh;
+    min-height: 100dvh;
+    max-width: none;
+    height: auto;
   }
 
-  .search-button {
+  .sidebar {
+    position: static;
+    align-self: stretch;
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
     width: 100%;
+    height: auto;
+    padding: 12px 18px;
+    overflow: visible;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .brand {
+    gap: 9px;
+    padding: 0;
+  }
+
+  .brand-avatar {
+    width: 34px;
+    height: 34px;
+    font-size: 19px;
+  }
+
+  .brand-name {
+    font-size: 19px;
+  }
+
+  .brand-tagline,
+  .sidebar-section,
+  .tip-card {
+    display: none;
+  }
+
+  .new-question {
+    width: auto;
+    margin-left: auto;
+    padding: 8px 13px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+  .new-question-icon {
+    width: 18px;
+    height: 18px;
+    font-size: 15px;
+  }
+
+  .workspace {
+    flex: 1;
+    height: auto;
+    min-height: calc(100vh - 62px);
+    min-height: calc(100dvh - 62px);
+    border-inline: 0;
+  }
+
+  .conversation-header {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 6px 16px;
+    padding: 18px 18px 14px;
+  }
+
+  .conversation-title {
+    font-size: 28px;
+  }
+
+  .conversation-status {
+    margin-top: 4px;
+    font-size: 11px;
+  }
+
+  .thread {
+    padding: 22px 18px 28px;
+    overflow: visible;
+  }
+
+  .thread-empty {
+    min-height: 50vh;
+    padding: 24px 0;
+  }
+
+  .exchange {
+    scroll-margin-bottom: 96px;
+  }
+
+  .user-bubble {
+    max-width: 88%;
+  }
+
+  .assistant-row {
+    grid-template-columns: 30px minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .assistant-avatar {
+    width: 30px;
+    height: 30px;
+    font-size: 16px;
+  }
+
+  .answer-body p {
+    font-size: 16.5px;
+  }
+
+  /* 16px prevents iOS Safari from zooming the page when the input focuses. */
+  .composer-input {
+    font-size: 16px;
+  }
+
+  .composer-dock {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    padding: 12px max(16px, env(safe-area-inset-right))
+      max(16px, env(safe-area-inset-bottom))
+      max(16px, env(safe-area-inset-left));
+  }
+
+  .composer {
+    padding-left: 16px;
+  }
+
+  .sources-rail {
+    display: block;
+    height: auto;
+    padding: 24px 18px 32px;
+    border-top: 1px solid var(--border);
+  }
+
+  .rail-section + .rail-section {
+    margin-top: 28px;
+  }
+
+  .source-list {
+    grid-template-columns: 1fr;
+  }
+
+  /* Keep content clear of notches and rounded screen edges. */
+  .sidebar,
+  .conversation-header,
+  .thread,
+  .sources-rail {
+    padding-left: max(18px, env(safe-area-inset-left));
+    padding-right: max(18px, env(safe-area-inset-right));
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Short landscape screens: trim vertical chrome to protect the thread
+   -------------------------------------------------------------------------- */
+
+@media (max-width: 1000px) and (max-height: 500px) and (orientation: landscape) {
+  .sidebar {
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+
+  .conversation-header {
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 12px;
+    padding-top: 10px;
+    padding-bottom: 8px;
+  }
+
+  .conversation-kicker {
+    display: none;
+  }
+
+  .conversation-title {
+    font-size: 24px;
+  }
+
+  .conversation-status {
+    margin-top: 0;
+  }
+
+  .thread {
+    padding-top: 14px;
+    padding-bottom: 20px;
+  }
+
+  .thread-empty {
+    min-height: 34vh;
+    padding: 8px 0;
+  }
+
+  .empty-mark {
+    width: 32px;
+    height: 32px;
+    margin-bottom: 10px;
+    font-size: 18px;
+  }
+
+  .empty-eyebrow {
+    margin-bottom: 4px;
+  }
+
+  .empty-title {
+    margin-bottom: 6px;
+    font-size: 28px;
+  }
+
+  .empty-copy {
+    font-size: 13px;
+  }
+
+  .composer-dock {
+    padding-top: 8px;
+    padding-bottom: max(10px, env(safe-area-inset-bottom));
+  }
+
+  .composer {
+    padding-top: 3px;
+    padding-bottom: 3px;
+    padding-left: 16px;
+  }
+
+  .composer-input {
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+
+  .composer-send {
+    width: 36px;
+    height: 36px;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Reduced motion
+   -------------------------------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
   }
 }

@@ -1,10 +1,11 @@
-import { Geist, Geist_Mono } from "next/font/google";
+import { Geist, Geist_Mono, Instrument_Serif } from "next/font/google";
 
 // Global styles, split by section and imported in cascade order.
 import "./styles/base.css";
 import "./styles/layout.css";
-import "./styles/search-form.css";
-import "./styles/results.css";
+import "./styles/sidebar.css";
+import "./styles/chat.css";
+import "./styles/composer.css";
 import "./styles/sources.css";
 import "./styles/utilities.css";
 
@@ -18,6 +19,13 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+const instrumentSerif = Instrument_Serif({
+  variable: "--font-instrument-serif",
+  subsets: ["latin"],
+  weight: "400",
+  style: ["normal", "italic"],
+});
+
 export const metadata = {
   title: "AI Research Assistant",
   description:
@@ -26,7 +34,10 @@ export const metadata = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en" className={`${geistSans.variable} ${geistMono.variable}`}>
+    <html
+      lang="en"
+      className={`${geistSans.variable} ${geistMono.variable} ${instrumentSerif.variable}`}
+    >
       <body>{children}</body>
     </html>
   );

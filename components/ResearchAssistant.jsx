@@ -1,69 +1,116 @@
 "use client";
 
-import { useState } from "react";
-import SearchForm from "./SearchForm";
-import AnswerPanel from "./AnswerPanel";
-import SourceList from "./SourceList";
+import { useRef, useState } from "react";
+import Sidebar from "./Sidebar";
+import ChatThread from "./ChatThread";
+import Composer from "./Composer";
+import SourcesPanel from "./SourcesPanel";
 import { requestResearch } from "@/lib/client/api";
 
 /* ==========================================================================
    RESEARCH ASSISTANT
-   The stateful container. It owns the request lifecycle:
-     idle    -> nothing asked yet
-     loading -> work in progress
-     done    -> we have an answer + sources
-     error   -> something failed
+   The stateful container for the conversation. It owns:
+     messages  -> completed question/answer pairs
+     active    -> the question currently loading, or the one that failed
+     resetKey  -> remounts the composer so "New question" clears the input
 
-   All network work happens through lib/api.js. The real searching and
-   answering happens on the server in app/api/research/route.js.
+   Searching and answering still happen on the server in
+   app/api/research/route.js. This component only manages what the user sees.
    ========================================================================== */
 
 export default function ResearchAssistant() {
-  const [status, setStatus] = useState("idle");
-  const [question, setQuestion] = useState("");
-  const [result, setResult] = useState(null);
-  const [error, setError] = useState(null);
+  const [messages, setMessages] = useState([]);
+  const [active, setActive] = useState(null);
+  const [resetKey, setResetKey] = useState(0);
+  const requestIdRef = useRef(0);
 
-  async function handleSearch(nextQuestion) {
-    setStatus("loading");
-    setQuestion(nextQuestion);
-    setResult(null);
-    setError(null);
+  async function handleSearch(question) {
+    const requestId = ++requestIdRef.current;
+    setActive({ question, status: "loading", error: null });
 
     try {
-      const data = await requestResearch(nextQuestion);
-      setResult(data);
-      setStatus("done");
+      const data = await requestResearch(question);
+
+      // Ignore a response that arrived after "New question" was clicked.
+      if (requestId !== requestIdRef.current) {
+        return;
+      }
+
+      setMessages((current) => [
+        ...current,
+        {
+          id: `${Date.now()}-${current.length}`,
+          question,
+          answer: data.answer,
+          sources: Array.isArray(data.sources) ? data.sources : []
+        }
+      ]);
+      setActive(null);
     } catch (caught) {
-      setError(caught.message);
-      setStatus("error");
+      if (requestId !== requestIdRef.current) {
+        return;
+      }
+
+      setActive({
+        question,
+        status: "error",
+        error: caught.message
+      });
     }
   }
 
+  function handleNewQuestion() {
+    requestIdRef.current += 1;
+    setMessages([]);
+    setActive(null);
+    setResetKey((key) => key + 1);
+  }
+
+  const latest = messages[messages.length - 1];
+  const sourceCount = latest?.sources.length ?? 0;
+  const firstQuestion = messages[0]?.question || active?.question || "";
+  const isLoading = active?.status === "loading";
+
+  let statusLabel = "Ready when you are";
+  let statusTone = "";
+
+  if (isLoading) {
+    statusLabel = "Reading sources…";
+    statusTone = "is-loading";
+  } else if (active?.status === "error") {
+    statusLabel = "Search failed";
+    statusTone = "is-error";
+  } else if (messages.length > 0) {
+    statusLabel = `${sourceCount} ${sourceCount === 1 ? "source" : "sources"} read`;
+  }
+
   return (
-    <main className="page">
-      <header className="site-header">
-        <p className="eyebrow">AI Research Assistant</p>
-        <h1 className="site-title">Ask a question. Get a sourced answer.</h1>
-        <p className="site-subtitle">
-          The assistant searches the web, reads the most relevant pages, and
-          summarizes them with numbered citations you can check yourself.
-        </p>
-      </header>
+    <div className="app-shell">
+      <Sidebar onNewQuestion={handleNewQuestion} />
 
-      <SearchForm onSubmit={handleSearch} isLoading={status === "loading"} />
+      <main className="workspace">
+        <header className="conversation-header">
+          <div className="conversation-heading">
+            <p className="conversation-kicker">Research session</p>
+            <h1 className="conversation-title" title={firstQuestion || undefined}>
+              {firstQuestion || "New conversation"}
+            </h1>
+          </div>
+          <p className={`conversation-status ${statusTone}`}>
+            <span className="status-dot" aria-hidden="true" />
+            {statusLabel}
+          </p>
+        </header>
 
-      <div className="results">
-        <AnswerPanel
-          status={status}
-          question={question}
-          result={result}
-          error={error}
-        />
-        {status === "done" && result ? (
-          <SourceList sources={result.sources} />
-        ) : null}
-      </div>
-    </main>
+        <ChatThread messages={messages} active={active} />
+
+        <Composer key={resetKey} onSubmit={handleSearch} isLoading={isLoading} />
+      </main>
+
+      <SourcesPanel
+        sources={latest?.sources ?? []}
+        hasAnswer={messages.length > 0}
+      />
+    </div>
   );
 }
