@@ -1,16 +1,18 @@
+import SignOutButton from "./SignOutButton";
+
 /* ==========================================================================
    SIDEBAR
-   Brand, new-question control, and the static project list. The project list
-   is intentionally visual-only until conversations are persisted (Phase 5).
+   Brand, new-question control, the signed-in user's saved conversation
+   history, a tip, and the account / sign-out card.
    ========================================================================== */
 
-const PROJECTS = [
-  { title: "Recursive self-improvement", active: true },
-  { title: "AI and the job market", active: false },
-  { title: "Reading list", active: false }
-];
-
-export default function Sidebar({ onNewQuestion }) {
+export default function Sidebar({
+  userEmail,
+  conversations,
+  activeConversationId,
+  onNewQuestion,
+  onSelectConversation
+}) {
   return (
     <aside className="sidebar">
       <div className="brand">
@@ -30,19 +32,38 @@ export default function Sidebar({ onNewQuestion }) {
         New question
       </button>
 
-      <nav className="sidebar-section" aria-label="Projects">
-        <p className="sidebar-label">Projects</p>
-        <ul className="project-list">
-          {PROJECTS.map((project) => (
-            <li key={project.title}>
-              <span
-                className={`project-item${project.active ? " is-active" : ""}`}
-              >
-                {project.title}
-              </span>
-            </li>
-          ))}
-        </ul>
+      <nav
+        className="sidebar-section sidebar-history"
+        aria-label="Conversation history"
+      >
+        <p className="sidebar-label">History</p>
+        {conversations.length === 0 ? (
+          <p className="sidebar-empty">
+            Your saved questions will appear here.
+          </p>
+        ) : (
+          <ul className="project-list">
+            {conversations.map((conversation) => {
+              const active = conversation.id === activeConversationId;
+
+              return (
+                <li key={conversation.id}>
+                  <button
+                    className={`project-item project-button${
+                      active ? " is-active" : ""
+                    }`}
+                    type="button"
+                    title={conversation.title}
+                    aria-current={active ? "true" : undefined}
+                    onClick={() => onSelectConversation(conversation.id)}
+                  >
+                    {conversation.title}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </nav>
 
       <div className="tip-card">
@@ -51,6 +72,16 @@ export default function Sidebar({ onNewQuestion }) {
           Ask for comparisons. Mira will weigh sources against each other
           instead of summarizing them one by one.
         </p>
+      </div>
+
+      <div className="account-card">
+        <div className="account-copy">
+          <p className="account-label">Signed in as</p>
+          <p className="account-email" title={userEmail || undefined}>
+            {userEmail || "Your account"}
+          </p>
+        </div>
+        <SignOutButton />
       </div>
     </aside>
   );

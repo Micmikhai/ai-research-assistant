@@ -7,6 +7,7 @@ import "./styles/sidebar.css";
 import "./styles/chat.css";
 import "./styles/composer.css";
 import "./styles/sources.css";
+import "./styles/auth.css";
 import "./styles/utilities.css";
 
 const geistSans = Geist({

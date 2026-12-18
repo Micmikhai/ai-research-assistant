@@ -78,15 +78,19 @@ function AssistantReply({ answer, sources }) {
   );
 }
 
-function AssistantLoading() {
+function AssistantLoading({ label, detail }) {
   return (
     <div className="assistant-row">
       <AssistantAvatar />
       <div className="assistant-content">
-        <p className="assistant-meta">Mira is reading the sources…</p>
+        <p className="assistant-meta">
+          {label || "Mira is reading the sources…"}
+        </p>
         <div className="state">
           <span className="spinner" aria-hidden="true" />
-          <span>Searching the web and comparing what she finds.</span>
+          <span>
+            {detail || "Searching the web and comparing what she finds."}
+          </span>
         </div>
       </div>
     </div>
@@ -123,13 +127,18 @@ function EmptyThread() {
   );
 }
 
-export default function ChatThread({ messages, active }) {
+export default function ChatThread({
+  messages,
+  active,
+  isLoadingConversation = false
+}) {
   const threadRef = useRef(null);
-  const isEmpty = messages.length === 0 && !active;
+  const isEmpty =
+    messages.length === 0 && !active && !isLoadingConversation;
 
   // Keep the newest question, loading indicator, or answer in view.
   useEffect(() => {
-    if (messages.length === 0 && !active) {
+    if (messages.length === 0 && !active && !isLoadingConversation) {
       return;
     }
 
@@ -149,16 +158,28 @@ export default function ChatThread({ messages, active }) {
         block: "end"
       });
     }
-  }, [messages.length, active?.status, active?.question]);
+  }, [
+    messages.length,
+    active?.status,
+    active?.question,
+    isLoadingConversation
+  ]);
 
   return (
     <section
       ref={threadRef}
       className="thread"
       aria-live="polite"
-      aria-busy={active?.status === "loading"}
+      aria-busy={active?.status === "loading" || isLoadingConversation}
     >
       {isEmpty ? <EmptyThread /> : null}
+
+      {isLoadingConversation ? (
+        <AssistantLoading
+          label="Opening saved conversation…"
+          detail="Loading the questions and sources from your history."
+        />
+      ) : null}
 
       {messages.map((message) => (
         <article className="exchange" key={message.id}>
@@ -169,7 +190,7 @@ export default function ChatThread({ messages, active }) {
 
       {active ? (
         <article className="exchange">
-          <UserBubble>{active.question}</UserBubble>
+          {active.question ? <UserBubble>{active.question}</UserBubble> : null}
           {active.status === "loading" ? (
             <AssistantLoading />
           ) : (

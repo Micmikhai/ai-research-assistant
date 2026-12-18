@@ -1,0 +1,94 @@
+# Supabase setup (Phase 5)
+
+Phase 5 adds login, saved conversation history, and per-user rate limiting.
+The app uses a Supabase project for **Auth** and **Postgres**. Until the two
+environment variables below are set, the app shows a "Connect Supabase"
+screen instead of the chat.
+
+## 1. Create the project
+
+1. Go to <https://supabase.com> and create a free project.
+2. Wait for the database to finish provisioning (about a minute).
+
+## 2. Create the tables, RLS policies, and rate-limit functions
+
+Open **SQL Editor → New query**, paste the contents of
+[`migrations/0001_phase5_auth_history.sql`](./migrations/0001_phase5_auth_history.sql),
+and click **Run**.
+
+That single script creates:
+
+- `conversations` — one row per saved conversation (shown in the sidebar).
+- `messages` — the question/answer pairs inside each conversation.
+- `research_requests` — one row per accepted question, used for rate limiting.
+- Row Level Security policies so users can only read/write their own rows.
+- `consume_research_quota` / `release_research_quota` functions used by the API.
+
+It is safe to run again if you update the file later.
+
+## 3. Add the environment variables
+
+In **Project Settings → API** (or **Connect**), copy:
+
+- **Project URL**
+- **anon / publishable key** (never the `service_role` key)
+
+Add them to `.env.local`:
+
+```env
+NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
+```
+
+Restart the dev server (`npm.cmd run dev`) after editing `.env.local`.
+
+## 4. Auth settings
+
+In **Authentication → Sign In / Providers → Email**:
+
+- **Confirm email**: keep this **off** while testing locally so sign-up logs
+  you in immediately. If you turn it on, new users must click the email link
+  before they can sign in, and Supabase's built-in email sender is heavily
+  rate limited — configure custom SMTP (for example Resend) before relying on
+  it in production.
+- **Minimum password length**: 8 (the login form asks for at least 8).
+
+In **Authentication → URL Configuration**, set:
+
+- **Site URL**: `http://localhost:3000` for local development.
+- **Redirect URLs**: add your production URL once deployed, e.g.
+  `https://your-app.vercel.app/auth/callback`.
+
+## 5. Limits
+
+The app-level rate limits live in `lib/server/rate-limit.js`:
+
+```js
+export const HOUR_LIMIT = 10;
+export const DAY_LIMIT = 50;
+```
+
+Change those numbers and restart — no database migration is needed. They are
+passed into the `consume_research_quota` function at call time.
+
+## 6. Deploying to Vercel
+
+1. Push the repository to GitHub and import it at <https://vercel.com/new>.
+2. In **Project Settings → Environment Variables**, add:
+   - `TAVILY_API_KEY`
+   - `OPENROUTER_API_KEY`
+   - `OPENROUTER_MODEL` (optional; defaults to the free chain in `llm.js`)
+   - `NEXT_PUBLIC_SUPABASE_URL`
+   - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+3. Deploy. Vercel detects Next.js automatically — no `vercel.json` needed.
+4. Copy the deployment URL and add it as a redirect URL in Supabase, and as
+   the Site URL for production.
+
+## Security notes
+
+- The browser only ever holds the **anon** key; Row Level Security is what
+  stops one user from reading another user's conversations.
+- The API route checks the session on every request (`401` when signed out)
+  and returns `429` with `Retry-After` when a user is over a limit.
+- The proxy (`proxy.js`) only handles session refresh and friendly redirects;
+  it is not the security boundary.
