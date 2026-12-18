@@ -24,7 +24,9 @@ That single script creates:
 - Row Level Security policies so users can only read/write their own rows.
 - `consume_research_quota` / `release_research_quota` functions used by the API.
 
-It is safe to run again if you update the file later.
+It is safe to run again if you update the file later — for example, re-run it
+after pulling a newer version of the migration so the table grants stay in
+sync.
 
 ## 3. Add the environment variables
 
@@ -46,6 +48,9 @@ Restart the dev server (`npm.cmd run dev`) after editing `.env.local`.
 
 In **Authentication → Sign In / Providers → Email**:
 
+- **Allow new users to sign up**: turn this **on** so the "Create account" form
+  on `/login` works. Turn it off only if you plan to add users by hand in the
+  Supabase dashboard (the login form's sign-up tab will then be rejected).
 - **Confirm email**: keep this **off** while testing locally so sign-up logs
   you in immediately. If you turn it on, new users must click the email link
   before they can sign in, and Supabase's built-in email sender is heavily

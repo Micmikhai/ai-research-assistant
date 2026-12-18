@@ -255,6 +255,24 @@ revoke all on function public.release_research_quota(bigint) from public;
 grant execute on function public.consume_research_quota(integer, integer) to authenticated;
 grant execute on function public.release_research_quota(bigint) to authenticated;
 
+-- --------------------------------------------------------------------------
+-- Table privileges
+--
+-- Row Level Security decides which rows a user can see, but the `authenticated`
+-- role still needs table privileges before Postgres will run the query at
+-- all. Nothing is granted to `anon` (signed-out visitors cannot read data).
+-- --------------------------------------------------------------------------
+
+revoke all on table public.conversations, public.messages, public.research_requests from anon;
+revoke all on table public.conversations, public.messages, public.research_requests from public;
+
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on table public.conversations to authenticated;
+grant select, insert, update, delete on table public.messages to authenticated;
+-- History is written only by the SECURITY DEFINER function above; users just
+-- read it back (RLS limits it to their own rows).
+grant select on table public.research_requests to authenticated;
+
 -- Optional housekeeping: call this occasionally (e.g. a daily cron) to keep
 -- the usage table small. Rows older than a week no longer affect any limit.
 create or replace function public.cleanup_old_research_requests()
