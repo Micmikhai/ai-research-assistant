@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import LoginForm from "./LoginForm";
 import SetupNotice from "@/components/SetupNotice";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
@@ -16,6 +17,10 @@ export default async function LoginPage() {
   if (!isSupabaseConfigured()) {
     return <SetupNotice />;
   }
+
+  // See app/page.js: Supabase's auth client reads the current time, so wait
+  // for the real request first.
+  await connection();
 
   const user = await getCurrentUser();
 

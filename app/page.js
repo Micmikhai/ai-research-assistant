@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import ResearchAssistant from "@/components/ResearchAssistant";
 import SetupNotice from "@/components/SetupNotice";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
@@ -12,6 +13,11 @@ export default async function Home() {
   if (!isSupabaseConfigured()) {
     return <SetupNotice />;
   }
+
+  // Wait for the real request before reading the session. Supabase's auth
+  // client reads the current time, which Next.js only allows after request
+  // data (or connection()) has been accessed.
+  await connection();
 
   const user = await getCurrentUser();
 
