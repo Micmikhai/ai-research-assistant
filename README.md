@@ -130,7 +130,6 @@ proxy.js                               Next.js 16 proxy (formerly middleware): r
 supabase/
   migrations/0001_phase5_auth_history.sql   Tables, indexes, RLS policies, triggers, quota functions, grants
   README.md                            Detailed Supabase and Vercel setup notes
-.env.example                           Template for local environment variables
 ```
 
 ### How the pieces connect
@@ -158,7 +157,7 @@ key, and an OpenRouter API key.
 
 2. **Create `.env.local`**
 
-   Copy `.env.example` to `.env.local` and fill in the values:
+   Create `.env.local` in the project root and add the following values:
 
    | Variable | Required | Purpose |
    |---|---|---|
@@ -318,3 +317,7 @@ Supabase side.
 | `npm run dev` | Start the development server at <http://localhost:3000> |
 | `npm run build` | Production build |
 | `npm run start` | Serve the production build locally |
+
+## License
+
+MIT — see [`LICENSE`](./LICENSE).

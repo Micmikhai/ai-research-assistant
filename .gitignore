@@ -23,6 +23,7 @@
 # misc
 .DS_Store
 *.pem
+AGENTS.md
 
 # debug
 npm-debug.log*
@@ -30,9 +31,8 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
-# env files (can opt-in for committing if needed)
+# env files — keep all .env* local; see README for the variables to set
 .env*
-!.env.example
 
 # vercel
 .vercel
