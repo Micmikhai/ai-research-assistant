@@ -1,20 +1,20 @@
 /* ==========================================================================
    SOURCES
-   The right rail: numbered source cards for the latest answer and the static
-   "My notes" placeholder.
+   The right rail: the numbered sources behind the latest answer. Each card
+   can expand to show its snippet and a link to the page. Cards and citation
+   chips in the answer highlight each other.
    ========================================================================== */
 
 .sources-rail {
   grid-area: sources;
-  height: 100vh;
-  height: 100dvh;
-  padding: 28px 20px 32px;
-  overflow-y: auto;
-  background: var(--sidebar);
+  height: 100%;
+  padding: 20px 12px 12px;
+  overflow: hidden;
 }
 
-.rail-section + .rail-section {
-  margin-top: 30px;
+.sources-rail {
+  display: flex;
+  flex-direction: column;
 }
 
 .rail-heading {
@@ -22,124 +22,179 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 12px;
-  padding: 0 2px;
+  margin: 0 8px 4px;
 }
 
 .rail-title {
   margin: 0;
-  font-family: var(--font-serif);
-  font-size: 26px;
-  font-weight: 400;
-  letter-spacing: -0.01em;
+  font-family: var(--font-sans);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
   line-height: 1.1;
 }
 
 .rail-count {
-  padding: 2px 8px;
+  padding: 2px 10px;
+  background: var(--surface-strong);
   border-radius: 999px;
-  background: var(--accent-soft);
-  color: var(--accent-strong);
-  font-family: var(--font-mono);
-  font-size: 10px;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.rail-hint {
+  margin: 0 8px 12px;
+  color: var(--text-muted);
+  font-size: 13.5px;
   line-height: 1.5;
 }
 
 .source-list {
-  display: grid;
-  gap: 10px;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
 }
 
 .source-card {
-  display: grid;
-  gap: 6px;
-  padding: 14px;
-  background: var(--surface-strong);
-  border: 1px solid var(--border);
+  width: 100%;
+  border: 1px solid transparent;
   border-radius: 14px;
-  text-decoration: none;
-  transition: border-color 150ms ease, transform 150ms ease;
+  transition: background 200ms ease, border-color 200ms ease;
 }
 
 .source-card:hover {
-  border-color: var(--accent);
-  transform: translateY(-1px);
+  background: var(--surface-strong);
 }
 
-.source-topline {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  min-width: 0;
+.source-card.is-active {
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+.source-toggle {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  gap: 0 12px;
+  width: 100%;
+  padding: 12px;
+  background: none;
+  border: 0;
+  color: inherit;
+  text-align: left;
 }
 
 .source-index {
   display: grid;
   place-items: center;
-  flex-shrink: 0;
-  width: 20px;
-  height: 20px;
-  border-radius: 6px;
-  background: var(--accent-soft);
-  color: var(--accent-strong);
-  font-family: var(--font-mono);
-  font-size: 10px;
-  line-height: 1;
+  width: 30px;
+  height: 30px;
+  background: var(--surface-strong);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.source-card.is-active .source-index {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+.source-body {
+  min-width: 0;
 }
 
 .source-publisher {
-  overflow: hidden;
+  display: block;
+  margin-bottom: 2px;
   color: var(--text-faint);
-  font-family: var(--font-mono);
-  font-size: 9.5px;
-  letter-spacing: 0.12em;
-  line-height: 1.5;
-  text-overflow: ellipsis;
-  text-transform: uppercase;
-  white-space: nowrap;
+  font-size: 12.5px;
+  line-height: 1.4;
 }
 
 .source-title {
   display: block;
   color: var(--text);
-  font-family: var(--font-serif);
-  font-size: 18px;
-  line-height: 1.25;
+  font-size: 15.5px;
+  font-weight: 600;
+  line-height: 1.28;
   overflow-wrap: anywhere;
 }
 
-.source-description {
-  display: -webkit-box;
-  overflow: hidden;
+.source-cited {
+  display: inline-block;
+  margin-top: 7px;
+  padding: 1px 9px;
+  background: var(--accent-soft);
+  border-radius: 999px;
+  color: var(--accent);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.source-cited.is-none {
+  background: var(--surface-strong);
   color: var(--text-muted);
-  font-size: 12px;
+}
+
+.source-detail {
+  padding: 0 12px 12px 54px;
+}
+
+.source-snippet {
+  margin: 0;
+  padding: 9px 12px;
+  background: var(--surface);
+  border-radius: 10px;
+  color: var(--text-muted);
+  font-size: 14px;
   line-height: 1.55;
   overflow-wrap: anywhere;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
+}
+
+.source-link {
+  display: inline-block;
+  margin-top: 10px;
+  color: var(--accent);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.source-link:hover {
+  text-decoration: underline;
 }
 
 .sources-empty {
-  margin: 0;
+  margin: 0 8px;
   padding: 16px;
-  background: rgba(255, 255, 255, 0.35);
   border: 1px dashed var(--border-strong);
   border-radius: 14px;
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.6;
 }
 
-.note-card {
-  padding: 14px;
-  background: var(--note);
-  border: 1px solid var(--note-border);
-  border-radius: 14px;
-}
+/* On narrower screens the rail leaves the fixed-height panel layout. */
+@media (max-width: 1180px) {
+  .sources-rail {
+    height: auto;
+    padding: 20px;
+  }
 
-.note-card p {
-  margin: 0;
-  color: #5f5635;
-  font-size: 12px;
-  line-height: 1.6;
+  .source-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 2px;
+    overflow: visible;
+  }
 }

@@ -2,35 +2,49 @@
    BASE
    Design tokens, reset, and typography. Everything else builds on this file,
    so it must be imported first.
+
+   The palette is a dark "workspace" theme: near-black canvas, slightly raised
+   panels, warm amber accent, and one grotesk typeface throughout.
    ========================================================================== */
 
 :root {
-  --bg: #f1ece2;
-  --surface: #fbf8f2;
-  --surface-strong: #fffdf9;
-  --sidebar: #ece5d8;
-  --border: #ded5c7;
-  --border-strong: #c7bcab;
-  --text: #25241f;
-  --text-muted: #726c60;
-  --text-faint: #9a9386;
-  --accent: #1d5c56;
-  --accent-strong: #164a45;
-  --accent-soft: #dce8dd;
-  --accent-ink: #f7f4ec;
-  --user-bubble: #22251f;
-  --user-text: #f8f5ed;
-  --note: #f5e9bd;
-  --note-border: #e6d49b;
-  --error: #a13f32;
-  --error-soft: #f7e5e0;
+  color-scheme: dark;
+
+  --bg: #111214;
+  --surface: #1a1b1e;
+  --surface-strong: #232427;
+  --sidebar: #1a1b1e;
+  --border: #2a2b2f;
+  --border-strong: #3a3b40;
+
+  --text: #e9e8e5;
+  --text-muted: #9d9fa4;
+  --text-faint: #696b71;
+
+  --accent: #d9a441;
+  --accent-strong: #e7b95f;
+  --accent-soft: #35301f;
+  --accent-ink: #1b1405;
+  --mark: #4a3d17;
+
+  --user-bubble: #e9e8e5;
+  --user-text: #1b1405;
+
+  --warn: #e39478;
+  --warn-bg: #2b2020;
+  --error: #e39478;
+  --error-soft: #2b2020;
+
   --radius-sm: 10px;
-  --radius: 16px;
-  --radius-lg: 22px;
-  --shadow-soft: 0 18px 40px rgba(52, 45, 32, 0.08);
-  --font-sans: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
+  --radius: 14px;
+  --radius-lg: 20px;
+  --shadow-soft: 0 8px 24px -12px rgba(0, 0, 0, 0.35);
+
+  --font-sans: var(--font-schibsted), system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
-  --font-serif: var(--font-instrument-serif), Georgia, "Times New Roman", serif;
+  /* Kept as an alias so any older rule asking for the serif still renders in
+     the single typeface. */
+  --font-serif: var(--font-schibsted), system-ui, sans-serif;
 }
 
 * {
@@ -45,13 +59,12 @@ body {
 
 body {
   min-height: 100vh;
-  background:
-    radial-gradient(900px 520px at 10% -10%, rgba(29, 92, 86, 0.07), transparent 68%),
-    var(--bg);
+  background: var(--bg);
   color: var(--text);
   font-family: var(--font-sans);
-  font-size: 15px;
-  line-height: 1.6;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
@@ -63,6 +76,7 @@ input {
 
 button {
   color: inherit;
+  cursor: pointer;
 }
 
 a {
@@ -74,6 +88,6 @@ svg {
 }
 
 ::selection {
-  background: var(--accent-soft);
-  color: var(--text);
+  background: var(--accent);
+  color: var(--accent-ink);
 }

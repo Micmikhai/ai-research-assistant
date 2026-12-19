@@ -1,8 +1,13 @@
+"use client";
+
+import { useEffect } from "react";
+
 /* ==========================================================================
    SOURCES PANEL
-   The right rail: the numbered sources behind the latest answer, plus a
-   static "My notes" placeholder. Source numbering matches the [1], [2]
-   citations in the answer text.
+   The right rail: the numbered sources behind the latest answer. A card can
+   expand to show its snippet and a link to the page, and the tag counts how
+   often the latest answer cites it. Clicking a citation chip in the answer
+   opens (and highlights) the matching card.
    ========================================================================== */
 
 function getPublisher(url) {
@@ -13,65 +18,104 @@ function getPublisher(url) {
   }
 }
 
-export default function SourcesPanel({ sources, hasAnswer }) {
+export default function SourcesPanel({
+  sources,
+  hasAnswer,
+  answer,
+  activeSource,
+  onSelectSource
+}) {
+  // When a citation chip is clicked, bring its card into view.
+  useEffect(() => {
+    if (!activeSource) {
+      return;
+    }
+
+    const card = document.getElementById(`source-${activeSource}`);
+    if (card) {
+      card.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }
+  }, [activeSource]);
+
+  function getCitedCount(number) {
+    const marker = `[${number}]`;
+    if (!answer) {
+      return 0;
+    }
+    return String(answer).split(marker).length - 1;
+  }
+
   return (
     <aside className="sources-rail">
-      <section className="rail-section">
-        <div className="rail-heading">
-          <h2 className="rail-title">Sources</h2>
-          {sources.length > 0 ? (
-            <span className="rail-count">{sources.length}</span>
-          ) : null}
-        </div>
+      <div className="rail-heading">
+        <h2 className="rail-title">Sources</h2>
+        <span className="rail-count">{sources.length}</span>
+      </div>
+      <p className="rail-hint">
+        Open one to see what Mira pulled from it. The tag shows how often the
+        answer leans on it.
+      </p>
 
-        {sources.length > 0 ? (
-          <div className="source-list">
-            {sources.map((source, index) => {
-              const publisher = getPublisher(source.url);
+      {sources.length > 0 ? (
+        <div className="source-list">
+          {sources.map((source, index) => {
+            const number = index + 1;
+            const publisher = getPublisher(source.url);
+            const active = activeSource === number;
+            const cited = getCitedCount(number);
 
-              return (
-                <a
-                  className="source-card"
-                  href={source.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  key={`${source.url}-${index}`}
+            return (
+              <div
+                className={`source-card${active ? " is-active" : ""}`}
+                id={`source-${number}`}
+                key={`${source.url}-${index}`}
+              >
+                <button
+                  className="source-toggle"
+                  type="button"
+                  aria-expanded={active}
+                  onClick={() => onSelectSource(number)}
                 >
-                  <span className="source-topline">
-                    <span className="source-index">{index + 1}</span>
+                  <span className="source-index">{number}</span>
+                  <span className="source-body">
                     <span className="source-publisher">{publisher}</span>
+                    <span className="source-title">
+                      {source.title || publisher}
+                    </span>
+                    <span
+                      className={`source-cited${cited ? "" : " is-none"}`}
+                    >
+                      {cited ? `Cited ${cited}×` : "Read, not cited"}
+                    </span>
                   </span>
-                  <span className="source-title">
-                    {source.title || publisher}
-                  </span>
-                  {source.snippet ? (
-                    <span className="source-description">{source.snippet}</span>
-                  ) : null}
-                </a>
-              );
-            })}
-          </div>
-        ) : (
-          <p className="sources-empty">
-            {hasAnswer
-              ? "No usable sources were returned for this question."
-              : "Sources will appear here after your first question."}
-          </p>
-        )}
-      </section>
+                </button>
 
-      <section className="rail-section">
-        <div className="rail-heading">
-          <h2 className="rail-title">My notes</h2>
-          <span className="preview-badge">Preview</span>
+                {active ? (
+                  <div className="source-detail">
+                    {source.snippet ? (
+                      <p className="source-snippet">{source.snippet}</p>
+                    ) : null}
+                    <a
+                      className="source-link"
+                      href={source.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Open page ↗
+                    </a>
+                  </div>
+                ) : null}
+              </div>
+            );
+          })}
         </div>
-        <div className="note-card">
-          <p>
-            A place for quotes, follow-ups, and ideas. Notes will be saved in a
-            later update.
-          </p>
-        </div>
-      </section>
+      ) : (
+        <p className="sources-empty">
+          {hasAnswer
+            ? "No usable sources were returned for this question."
+            : "Nothing read yet. Sources show up here as Mira finds them."}
+        </p>
+      )}
     </aside>
   );
 }

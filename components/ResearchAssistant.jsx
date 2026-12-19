@@ -19,6 +19,7 @@ import {
      resetKey         -> remounts the composer so "New question" clears the input
      conversationId   -> the saved conversation being continued, or null
      conversations    -> sidebar history list
+     activeSource     -> the source card/citation currently highlighted, or null
 
    Searching and answering happen on the server in app/api/research/route.js,
    which also saves each exchange to the signed-in user's history. This
@@ -35,6 +36,7 @@ export default function ResearchAssistant({
   const [conversations, setConversations] = useState(initialConversations);
   const [conversationId, setConversationId] = useState(null);
   const [isLoadingConversation, setIsLoadingConversation] = useState(false);
+  const [activeSource, setActiveSource] = useState(null);
   const requestIdRef = useRef(0);
 
   async function refreshConversations() {
@@ -51,6 +53,7 @@ export default function ResearchAssistant({
   async function handleSearch(question) {
     const requestId = ++requestIdRef.current;
     setIsLoadingConversation(false);
+    setActiveSource(null);
     setActive({ question, status: "loading", error: null });
 
     try {
@@ -99,6 +102,7 @@ export default function ResearchAssistant({
     const requestId = ++requestIdRef.current;
     setConversationId(id);
     setActive(null);
+    setActiveSource(null);
     setMessages([]);
     setIsLoadingConversation(true);
     setResetKey((key) => key + 1);
@@ -138,8 +142,17 @@ export default function ResearchAssistant({
     setConversationId(null);
     setMessages([]);
     setActive(null);
+    setActiveSource(null);
     setIsLoadingConversation(false);
     setResetKey((key) => key + 1);
+  }
+
+  function handleCitationClick(number) {
+    setActiveSource(number);
+  }
+
+  function handleSelectSource(number) {
+    setActiveSource((current) => (current === number ? null : number));
   }
 
   const latest = messages[messages.length - 1];
@@ -178,17 +191,18 @@ export default function ResearchAssistant({
 
       <main className="workspace">
         <header className="conversation-header">
-          <div className="conversation-heading">
-            <p className="conversation-kicker">Research session</p>
-            <h1
-              className="conversation-title"
-              title={firstQuestion || undefined}
-            >
-              {firstQuestion || "New conversation"}
-            </h1>
-          </div>
+          <h1
+            className="conversation-title"
+            title={firstQuestion || undefined}
+          >
+            {firstQuestion || "New conversation"}
+          </h1>
           <p className={`conversation-status ${statusTone}`}>
-            <span className="status-dot" aria-hidden="true" />
+            <span className="dots" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+            </span>
             {statusLabel}
           </p>
         </header>
@@ -197,6 +211,9 @@ export default function ResearchAssistant({
           messages={messages}
           active={active}
           isLoadingConversation={isLoadingConversation}
+          activeSource={activeSource}
+          onCitationClick={handleCitationClick}
+          onAsk={handleSearch}
         />
 
         <Composer key={resetKey} onSubmit={handleSearch} isLoading={isBusy} />
@@ -205,6 +222,9 @@ export default function ResearchAssistant({
       <SourcesPanel
         sources={latest?.sources ?? []}
         hasAnswer={messages.length > 0}
+        answer={latest?.answer ?? ""}
+        activeSource={activeSource}
+        onSelectSource={handleSelectSource}
       />
     </div>
   );

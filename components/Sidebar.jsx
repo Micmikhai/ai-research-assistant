@@ -1,10 +1,15 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import SignOutButton from "./SignOutButton";
 
 /* ==========================================================================
    SIDEBAR
    Brand, new-question control, the signed-in user's saved conversation
-   history, a tip, and the account / sign-out card.
+   history, a dismissible tip, and the account / sign-out card.
    ========================================================================== */
+
+const TIP_STORAGE_KEY = "mira-tip";
 
 export default function Sidebar({
   userEmail,
@@ -13,6 +18,28 @@ export default function Sidebar({
   onNewQuestion,
   onSelectConversation
 }) {
+  const [tipDismissed, setTipDismissed] = useState(false);
+
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem(TIP_STORAGE_KEY) === "x") {
+        setTipDismissed(true);
+      }
+    } catch {
+      // Private-mode browsers can throw; the tip simply stays visible.
+    }
+  }, []);
+
+  function dismissTip() {
+    setTipDismissed(true);
+
+    try {
+      window.localStorage.setItem(TIP_STORAGE_KEY, "x");
+    } catch {
+      // Nothing to do: dismissal still applies for this page view.
+    }
+  }
+
   return (
     <aside className="sidebar">
       <div className="brand">
@@ -26,10 +53,7 @@ export default function Sidebar({
       </div>
 
       <button className="new-question" type="button" onClick={onNewQuestion}>
-        <span className="new-question-icon" aria-hidden="true">
-          +
-        </span>
-        New question
+        + New question
       </button>
 
       <nav
@@ -66,13 +90,23 @@ export default function Sidebar({
         )}
       </nav>
 
-      <div className="tip-card">
-        <p className="tip-label">Tip</p>
-        <p className="tip-copy">
-          Ask for comparisons. Mira will weigh sources against each other
-          instead of summarizing them one by one.
-        </p>
-      </div>
+      {tipDismissed ? null : (
+        <div className="tip-card">
+          <button
+            className="tip-dismiss"
+            type="button"
+            aria-label="Dismiss tip"
+            onClick={dismissTip}
+          >
+            ×
+          </button>
+          <p className="tip-label">Tip</p>
+          <p className="tip-copy">
+            Ask for comparisons. Mira weighs sources against each other instead
+            of summarizing them one by one.
+          </p>
+        </div>
+      )}
 
       <div className="account-card">
         <div className="account-copy">

@@ -1,6 +1,7 @@
 /* ==========================================================================
    AUTH
    The login / sign-up card and the "connect Supabase" setup notice.
+   Uses the same dark panels, amber accent, and grotesk typeface as the app.
    ========================================================================== */
 
 .auth-shell,
@@ -20,7 +21,7 @@
   width: 100%;
   max-width: 430px;
   padding: 32px;
-  background: var(--surface-strong);
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-soft);
@@ -43,26 +44,26 @@
 
 .auth-kicker {
   margin: 0;
+  color: var(--accent);
   font-family: var(--font-mono);
   font-size: 10px;
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: var(--accent);
 }
 
 .auth-title {
   margin: 8px 0 0;
-  font-family: var(--font-serif);
-  font-size: 34px;
-  font-weight: 400;
-  line-height: 1.08;
-  letter-spacing: -0.01em;
+  font-family: var(--font-sans);
+  font-size: 32px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
 }
 
 .auth-copy {
   margin: 10px 0 0;
   color: var(--text-muted);
-  font-size: 13.5px;
+  font-size: 14px;
   line-height: 1.6;
   overflow-wrap: anywhere;
 }
@@ -78,16 +79,16 @@
 }
 
 .auth-label {
-  font-size: 12px;
-  font-weight: 600;
   color: var(--text);
+  font-size: 12.5px;
+  font-weight: 600;
 }
 
 .auth-input {
   width: 100%;
   padding: 11px 14px;
-  background: var(--surface);
-  border: 1px solid var(--border-strong);
+  background: var(--surface-strong);
+  border: 1px solid var(--border);
   border-radius: 12px;
   color: var(--text);
   font-size: 15px;
@@ -101,7 +102,7 @@
 .auth-input:focus {
   outline: none;
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(29, 92, 86, 0.12);
+  box-shadow: 0 0 0 3px rgba(217, 164, 65, 0.16);
 }
 
 .auth-input:disabled {
@@ -112,20 +113,20 @@
   margin: 0;
   padding: 10px 12px;
   border-radius: var(--radius-sm);
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.5;
 }
 
 .auth-message.is-error {
   background: var(--error-soft);
-  border: 1px solid rgba(161, 63, 50, 0.2);
+  border: 1px solid rgba(227, 148, 120, 0.25);
   color: var(--error);
 }
 
 .auth-message.is-notice {
   background: var(--accent-soft);
-  border: 1px solid rgba(29, 92, 86, 0.18);
-  color: var(--accent-strong);
+  border: 1px solid rgba(217, 164, 65, 0.25);
+  color: var(--accent);
 }
 
 .auth-submit {
@@ -133,16 +134,15 @@
   padding: 12px 18px;
   background: var(--accent);
   border: 0;
-  border-radius: 999px;
+  border-radius: 12px;
   color: var(--accent-ink);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
-  cursor: pointer;
-  transition: background 150ms ease, opacity 150ms ease;
+  transition: filter 150ms ease, opacity 150ms ease;
 }
 
 .auth-submit:hover:not(:disabled) {
-  background: var(--accent-strong);
+  filter: brightness(0.94);
 }
 
 .auth-submit:disabled {
@@ -154,7 +154,7 @@
   margin: 20px 0 0;
   text-align: center;
   color: var(--text-muted);
-  font-size: 13px;
+  font-size: 13.5px;
 }
 
 .auth-switch-button {
@@ -165,7 +165,6 @@
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 3px;
-  cursor: pointer;
 }
 
 .auth-switch-button:hover:not(:disabled) {
@@ -187,7 +186,7 @@
   margin: 18px 0 0;
   padding-left: 20px;
   color: var(--text-muted);
-  font-size: 13.5px;
+  font-size: 14px;
   line-height: 1.55;
   overflow-wrap: anywhere;
 }
@@ -196,11 +195,12 @@
   margin: 18px 0 0;
   padding: 14px 16px;
   overflow-x: auto;
-  background: var(--user-bubble);
+  background: var(--surface-strong);
+  border: 1px solid var(--border);
   border-radius: 12px;
-  color: var(--user-text);
+  color: var(--text);
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.7;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -208,11 +208,11 @@
 
 .setup-inline-code {
   padding: 1px 5px;
-  background: var(--sidebar);
+  background: var(--surface-strong);
   border-radius: 5px;
-  color: var(--accent-strong);
+  color: var(--accent);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 12.5px;
   overflow-wrap: anywhere;
 }
 
@@ -233,7 +233,7 @@
   }
 
   .auth-title {
-    font-size: 28px;
+    font-size: 27px;
   }
 
   /* 16px prevents iOS Safari from zooming the page when an input focuses. */

@@ -1,30 +1,28 @@
 /* ==========================================================================
    COMPOSER
-   The pinned question bar: a rounded input with a circular send button.
+   The pinned question bar: a rounded box with an amber square send button.
    ========================================================================== */
 
 .composer-dock {
-  padding: 14px 40px 24px;
-  background: linear-gradient(180deg, rgba(251, 248, 242, 0) 0%, var(--surface) 30%);
+  padding: 8px 28px 22px;
 }
 
 .composer {
   display: flex;
   align-items: center;
-  gap: 10px;
-  max-width: 760px;
+  gap: 8px;
+  max-width: 700px;
   margin: 0 auto;
   padding: 6px 6px 6px 20px;
-  background: var(--surface-strong);
-  border: 1px solid var(--border-strong);
-  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 18px;
   box-shadow: var(--shadow-soft);
   transition: border-color 150ms ease, box-shadow 150ms ease;
 }
 
 .composer:focus-within {
   border-color: var(--accent);
-  box-shadow: 0 18px 40px rgba(29, 92, 86, 0.12);
 }
 
 .composer-input {
@@ -34,7 +32,7 @@
   background: transparent;
   border: 0;
   color: var(--text);
-  font-size: 14.5px;
+  font-size: 16px;
 }
 
 .composer-input::placeholder {
@@ -57,19 +55,19 @@
   height: 40px;
   background: var(--accent);
   border: 0;
-  border-radius: 50%;
+  border-radius: 13px;
   color: var(--accent-ink);
-  cursor: pointer;
-  transition: background 150ms ease, opacity 150ms ease, transform 150ms ease;
+  font-size: 19px;
+  font-weight: 700;
+  transition: filter 150ms ease, opacity 150ms ease;
 }
 
 .composer-send:hover:not(:disabled) {
-  background: var(--accent-strong);
-  transform: translateY(-1px);
+  filter: brightness(0.94);
 }
 
 .composer-send:disabled {
-  opacity: 0.45;
+  opacity: 0.3;
   cursor: not-allowed;
 }
 
@@ -81,7 +79,7 @@
 .composer-spinner {
   width: 16px;
   height: 16px;
-  border: 2px solid rgba(247, 244, 236, 0.35);
+  border: 2px solid rgba(27, 20, 5, 0.35);
   border-top-color: var(--accent-ink);
   border-radius: 50%;
   animation: spin 700ms linear infinite;

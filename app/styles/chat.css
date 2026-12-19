@@ -1,15 +1,15 @@
 /* ==========================================================================
    CHAT
-   Conversation bubbles, Mira's answers, the uncertainty callout, suggestion
-   chips, and the loading/error states.
+   Conversation bubbles, answers with citation chips, the uncertainty callout,
+   suggestion chips, and the loading/error states.
    ========================================================================== */
 
 .exchange {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 18px;
+  gap: 22px;
   width: 100%;
-  max-width: 760px;
+  max-width: 700px;
   margin-inline: auto;
 }
 
@@ -26,49 +26,27 @@
   flex-direction: column;
   justify-content: center;
   min-height: 100%;
-  max-width: 520px;
+  max-width: 700px;
   margin: 0 auto;
   padding: 16px 0 48px;
-}
-
-.empty-mark {
-  display: grid;
-  place-items: center;
-  width: 46px;
-  height: 46px;
-  margin-bottom: 20px;
-  border-radius: 50%;
-  background: var(--accent);
-  color: var(--accent-ink);
-  font-family: var(--font-serif);
-  font-size: 26px;
-  line-height: 1;
-}
-
-.empty-eyebrow {
-  margin: 0 0 8px;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--accent);
+  text-align: center;
 }
 
 .empty-title {
-  margin: 0 0 12px;
-  font-family: var(--font-serif);
-  font-size: clamp(32px, 4vw, 46px);
-  font-weight: 400;
-  letter-spacing: -0.015em;
-  line-height: 1.05;
+  margin: 0 0 6px;
+  font-family: var(--font-sans);
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
 }
 
 .empty-copy {
-  margin: 0;
+  margin: 0 auto;
   max-width: 46ch;
   color: var(--text-muted);
-  font-size: 14px;
-  line-height: 1.65;
+  font-size: 15px;
+  line-height: 1.6;
 }
 
 /* --------------------------------------------------------------------------
@@ -81,14 +59,14 @@
 }
 
 .user-bubble {
-  max-width: 78%;
+  max-width: 85%;
   margin: 0;
-  padding: 12px 18px;
+  padding: 10px 16px;
   background: var(--user-bubble);
   border-radius: 18px 18px 4px 18px;
   color: var(--user-text);
-  font-size: 14.5px;
-  line-height: 1.55;
+  font-size: 16px;
+  line-height: 1.5;
   overflow-wrap: anywhere;
 }
 
@@ -98,7 +76,7 @@
 
 .assistant-row {
   display: grid;
-  grid-template-columns: 34px minmax(0, 1fr);
+  grid-template-columns: 30px minmax(0, 1fr);
   gap: 14px;
   align-items: start;
 }
@@ -106,14 +84,14 @@
 .assistant-avatar {
   display: grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
+  width: 30px;
+  height: 30px;
   margin-top: 2px;
-  border-radius: 50%;
-  background: var(--accent);
-  color: var(--accent-ink);
-  font-family: var(--font-serif);
-  font-size: 18px;
+  background: var(--text);
+  border-radius: 50% 50% 50% 5px;
+  color: var(--surface);
+  font-size: 15px;
+  font-weight: 700;
   line-height: 1;
 }
 
@@ -121,20 +99,17 @@
   min-width: 0;
 }
 
-.assistant-meta {
-  margin: 4px 0 12px;
-  color: var(--text-muted);
-  font-family: var(--font-serif);
-  font-size: 16px;
-  font-style: italic;
-  line-height: 1.4;
+.assistant-status {
+  margin: 0 0 8px;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 600;
 }
 
 .answer-body p {
   margin: 0 0 14px;
-  font-family: var(--font-serif);
-  font-size: 17px;
-  line-height: 1.62;
+  font-size: 17.5px;
+  line-height: 1.7;
   overflow-wrap: break-word;
 }
 
@@ -142,17 +117,42 @@
   margin-bottom: 0;
 }
 
+/* Numbered citation chip, e.g. [1] in the answer text. */
+.cite {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  margin: 0 2px;
+  padding: 0 5px;
+  background: var(--surface-strong);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1;
+  vertical-align: 2px;
+  transition: background 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.cite:hover,
+.cite.is-on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
 /* --------------------------------------------------------------------------
-   Visual placeholders
+   Placeholders
    -------------------------------------------------------------------------- */
 
 .uncertainty-card {
-  margin-top: 20px;
-  padding: 14px 16px;
-  background: var(--surface-strong);
-  border: 1px solid var(--border);
-  border-left: 3px solid var(--accent);
-  border-radius: 12px;
+  margin: 22px 0 16px;
+  padding: 14px 18px;
+  background: var(--warn-bg);
+  border-radius: 16px;
 }
 
 .uncertainty-heading {
@@ -160,18 +160,28 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 6px;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--accent-strong);
+  margin-bottom: 3px;
+  color: var(--warn);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.uncertainty-heading::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  margin-right: -4px;
+  background: var(--warn);
+  border-radius: 50%;
+}
+
+.uncertainty-heading > span:first-child {
+  margin-right: auto;
 }
 
 .uncertainty-card p {
   margin: 0;
-  color: var(--text-muted);
-  font-size: 12.5px;
+  font-size: 15.5px;
   line-height: 1.6;
 }
 
@@ -179,9 +189,9 @@
   display: inline-flex;
   align-items: center;
   padding: 2px 7px;
+  background: var(--surface-strong);
   border-radius: 999px;
-  background: var(--accent-soft);
-  color: var(--accent-strong);
+  color: var(--text-muted);
   font-family: var(--font-mono);
   font-size: 9px;
   letter-spacing: 0.08em;
@@ -197,12 +207,26 @@
 }
 
 .suggestion-chip {
-  padding: 6px 12px;
-  border: 1px solid var(--border-strong);
+  padding: 7px 15px;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 999px;
-  color: var(--text-muted);
-  font-size: 12px;
+  color: var(--text);
+  font-size: 14.5px;
+  font-weight: 500;
   line-height: 1.4;
+  transition: background 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.suggestion-chip:hover:not(:disabled) {
+  background: var(--text);
+  border-color: var(--text);
+  color: var(--surface);
+}
+
+.suggestion-chip:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 /* --------------------------------------------------------------------------
@@ -214,7 +238,7 @@
   align-items: center;
   gap: 10px;
   color: var(--text-muted);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .spinner {
@@ -237,8 +261,8 @@
   margin: 0;
   padding: 12px 14px;
   background: var(--error-soft);
-  border: 1px solid rgba(161, 63, 50, 0.2);
-  border-radius: 10px;
+  border: 1px solid rgba(227, 148, 120, 0.25);
+  border-radius: 12px;
   color: var(--error);
-  font-size: 13px;
+  font-size: 14px;
 }

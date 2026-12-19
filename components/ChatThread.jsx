@@ -4,16 +4,67 @@ import { useEffect, useRef } from "react";
 
 /* ==========================================================================
    CHAT THREAD
-   Renders the conversation: the user's question bubble, Mira's answer, and
-   the loading/error states. The callout and suggestion chips are visual
-   placeholders until those behaviors are wired up.
+   Renders the conversation: the user's question bubble, Mira's answer with
+   clickable citation chips, and the loading/error states. The uncertainty
+   callout and suggestion chips are placeholders for later behavior.
    ========================================================================== */
+
+const CITATION_PATTERN = /\[(\d{1,2})\]/g;
 
 function getParagraphs(answer) {
   return String(answer || "")
     .split("\n\n")
     .map((paragraph) => paragraph.trim())
     .filter(Boolean);
+}
+
+/** Split a paragraph on [n] markers, rendering chips for real sources. */
+function AnswerParagraph({
+  text,
+  sourceCount,
+  activeSource,
+  onCitationClick
+}) {
+  if (!sourceCount) {
+    return <p>{text}</p>;
+  }
+
+  const nodes = [];
+  const pattern = new RegExp(CITATION_PATTERN.source, "g");
+  let cursor = 0;
+  let match;
+
+  while ((match = pattern.exec(text)) !== null) {
+    const number = Number(match[1]);
+
+    if (match.index > cursor) {
+      nodes.push(text.slice(cursor, match.index));
+    }
+
+    if (number >= 1 && number <= sourceCount) {
+      nodes.push(
+        <button
+          className={`cite${activeSource === number ? " is-on" : ""}`}
+          type="button"
+          key={`cite-${match.index}`}
+          aria-label={`Show source ${number}`}
+          onClick={() => onCitationClick(number)}
+        >
+          {number}
+        </button>
+      );
+    } else {
+      nodes.push(match[0]);
+    }
+
+    cursor = match.index + match[0].length;
+  }
+
+  if (cursor < text.length) {
+    nodes.push(text.slice(cursor));
+  }
+
+  return <p>{nodes}</p>;
 }
 
 function UserBubble({ children }) {
@@ -32,25 +83,31 @@ function AssistantAvatar() {
   );
 }
 
-function AssistantReply({ answer, sources }) {
+function AssistantReply({
+  answer,
+  sources,
+  activeSource,
+  onCitationClick,
+  onAsk,
+  disabled
+}) {
   const paragraphs = getParagraphs(answer);
-  const count = sources.length;
 
   return (
     <div className="assistant-row">
       <AssistantAvatar />
       <div className="assistant-content">
-        <p className="assistant-meta">
-          {count > 0
-            ? `Mira read ${count} ${count === 1 ? "source" : "sources"} and compared them`
-            : "Mira couldn't find enough sources for this one"}
-        </p>
-
         <div className="answer-body">
           {paragraphs.map((paragraph, index) => (
             // Index keys are correct here: this is static output with no
             // reordering, and a model can legitimately repeat a paragraph.
-            <p key={index}>{paragraph}</p>
+            <AnswerParagraph
+              key={index}
+              text={paragraph}
+              sourceCount={sources.length}
+              activeSource={activeSource}
+              onCitationClick={onCitationClick}
+            />
           ))}
         </div>
 
@@ -70,8 +127,22 @@ function AssistantReply({ answer, sources }) {
           role="group"
           aria-label="Suggested follow-ups"
         >
-          <span className="suggestion-chip">Show the skeptics&apos; case</span>
-          <span className="suggestion-chip">Summarize each source</span>
+          <button
+            className="suggestion-chip"
+            type="button"
+            disabled={disabled}
+            onClick={() => onAsk("Show the skeptics' case")}
+          >
+            Show the skeptics&apos; case
+          </button>
+          <button
+            className="suggestion-chip"
+            type="button"
+            disabled={disabled}
+            onClick={() => onAsk("Summarize each source")}
+          >
+            Summarize each source
+          </button>
         </div>
       </div>
     </div>
@@ -83,7 +154,7 @@ function AssistantLoading({ label, detail }) {
     <div className="assistant-row">
       <AssistantAvatar />
       <div className="assistant-content">
-        <p className="assistant-meta">
+        <p className="assistant-status">
           {label || "Mira is reading the sources…"}
         </p>
         <div className="state">
@@ -102,7 +173,7 @@ function AssistantError({ message }) {
     <div className="assistant-row">
       <AssistantAvatar />
       <div className="assistant-content">
-        <p className="assistant-meta">Mira couldn&apos;t finish this one.</p>
+        <p className="assistant-status">Mira couldn&apos;t finish this one.</p>
         <p className="error-message" role="alert">
           {message || "Something went wrong. Please try again."}
         </p>
@@ -111,18 +182,37 @@ function AssistantError({ message }) {
   );
 }
 
-function EmptyThread() {
+function EmptyThread({ onAsk, disabled }) {
   return (
     <div className="thread-empty">
-      <span className="empty-mark" aria-hidden="true">
-        M
-      </span>
-      <p className="empty-eyebrow">Research, with receipts</p>
-      <h2 className="empty-title">What should we look into?</h2>
+      <h2 className="empty-title">What are you trying to find out?</h2>
       <p className="empty-copy">
-        Ask a question and Mira will search the web, compare the strongest
-        sources, and write an answer with citations you can check.
+        Mira reads a handful of sources, compares them, and tells you where
+        they disagree.
       </p>
+      <div
+        className="suggestion-row"
+        style={{ justifyContent: "center" }}
+        role="group"
+        aria-label="Example questions"
+      >
+        <button
+          className="suggestion-chip"
+          type="button"
+          disabled={disabled}
+          onClick={() => onAsk("How close are solid-state batteries?")}
+        >
+          How close are solid-state batteries?
+        </button>
+        <button
+          className="suggestion-chip"
+          type="button"
+          disabled={disabled}
+          onClick={() => onAsk("Is intermittent fasting backed by evidence?")}
+        >
+          Is intermittent fasting backed by evidence?
+        </button>
+      </div>
     </div>
   );
 }
@@ -130,11 +220,15 @@ function EmptyThread() {
 export default function ChatThread({
   messages,
   active,
-  isLoadingConversation = false
+  isLoadingConversation = false,
+  activeSource,
+  onCitationClick,
+  onAsk
 }) {
   const threadRef = useRef(null);
   const isEmpty =
     messages.length === 0 && !active && !isLoadingConversation;
+  const isBusy = active?.status === "loading" || isLoadingConversation;
 
   // Keep the newest question, loading indicator, or answer in view.
   useEffect(() => {
@@ -170,9 +264,9 @@ export default function ChatThread({
       ref={threadRef}
       className="thread"
       aria-live="polite"
-      aria-busy={active?.status === "loading" || isLoadingConversation}
+      aria-busy={isBusy}
     >
-      {isEmpty ? <EmptyThread /> : null}
+      {isEmpty ? <EmptyThread onAsk={onAsk} disabled={isBusy} /> : null}
 
       {isLoadingConversation ? (
         <AssistantLoading
@@ -184,7 +278,14 @@ export default function ChatThread({
       {messages.map((message) => (
         <article className="exchange" key={message.id}>
           <UserBubble>{message.question}</UserBubble>
-          <AssistantReply answer={message.answer} sources={message.sources} />
+          <AssistantReply
+            answer={message.answer}
+            sources={message.sources}
+            activeSource={activeSource}
+            onCitationClick={onCitationClick}
+            onAsk={onAsk}
+            disabled={isBusy}
+          />
         </article>
       ))}
 
