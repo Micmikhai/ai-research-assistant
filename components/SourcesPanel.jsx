@@ -23,7 +23,9 @@ export default function SourcesPanel({
   hasAnswer,
   answer,
   activeSource,
-  onSelectSource
+  onSelectSource,
+  mobileOpen = false,
+  onClose
 }) {
   // When a citation chip is clicked, bring its card into view.
   useEffect(() => {
@@ -46,10 +48,22 @@ export default function SourcesPanel({
   }
 
   return (
-    <aside className="sources-rail">
+    <aside
+      className={`sources-rail${mobileOpen ? " is-open" : ""}`}
+      aria-label="Sources"
+    >
+      <div className="sheet-grab" aria-hidden="true" />
       <div className="rail-heading">
         <h2 className="rail-title">Sources</h2>
         <span className="rail-count">{sources.length}</span>
+        <button
+          className="sheet-close"
+          type="button"
+          aria-label="Close sources"
+          onClick={onClose}
+        >
+          ×
+        </button>
       </div>
       <p className="rail-hint">
         Open one to see what Mira pulled from it. The tag shows how often the

@@ -27,6 +27,15 @@ export const metadata = {
     "Ask a research question and get an answer built from web sources, with numbered citations.",
 };
 
+// viewportFit: "cover" lets the mobile layout pad itself around notches and
+// home indicators with env(safe-area-inset-*).
+export const viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#111214",
+};
+
 export default function RootLayout({ children }) {
   return (
     <html lang="en" className={`${schibsted.variable} ${geistMono.variable}`}>

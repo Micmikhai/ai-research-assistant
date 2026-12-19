@@ -131,3 +131,18 @@
   padding: 6px 28px 40px;
   scrollbar-gutter: stable;
 }
+
+/* --------------------------------------------------------------------------
+   Phone-only controls. They stay hidden on desktop and tablet; the phone
+   breakpoint in utilities.css, sidebar.css, and sources.css turns on the top
+   bar, the history drawer, and the sources bottom sheet.
+   -------------------------------------------------------------------------- */
+
+.mobile-topbar,
+.mobile-sources-pill,
+.scrim,
+.sheet-grab,
+.sheet-close,
+.sidebar-close {
+  display: none;
+}

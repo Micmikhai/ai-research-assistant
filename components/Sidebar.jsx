@@ -16,7 +16,9 @@ export default function Sidebar({
   conversations,
   activeConversationId,
   onNewQuestion,
-  onSelectConversation
+  onSelectConversation,
+  mobileOpen = false,
+  onClose
 }) {
   const [tipDismissed, setTipDismissed] = useState(false);
 
@@ -41,7 +43,7 @@ export default function Sidebar({
   }
 
   return (
-    <aside className="sidebar">
+    <aside className={`sidebar${mobileOpen ? " is-open" : ""}`}>
       <div className="brand">
         <span className="brand-avatar" aria-hidden="true">
           M
@@ -50,6 +52,14 @@ export default function Sidebar({
           <p className="brand-name">Mira</p>
           <p className="brand-tagline">Your research partner</p>
         </div>
+        <button
+          className="sidebar-close"
+          type="button"
+          aria-label="Close history"
+          onClick={onClose}
+        >
+          ×
+        </button>
       </div>
 
       <button className="new-question" type="button" onClick={onNewQuestion}>

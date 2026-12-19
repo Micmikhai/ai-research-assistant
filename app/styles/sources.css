@@ -185,7 +185,7 @@
 }
 
 /* On narrower screens the rail leaves the fixed-height panel layout. */
-@media (max-width: 1180px) {
+@media (max-width: 1180px) and (min-width: 821px) {
   .sources-rail {
     height: auto;
     padding: 20px;
@@ -196,5 +196,131 @@
     grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
     gap: 2px;
     overflow: visible;
+  }
+}
+
+/* Phones: the sources rail becomes a bottom sheet. The "N sources read" pill
+   and citation chips open it; the highlighted card scrolls into view. */
+@media (max-width: 820px), (max-width: 1000px) and (max-height: 500px) and (orientation: landscape) {
+  .sources-rail {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 30;
+    height: auto;
+    max-height: 82vh;
+    max-height: 82dvh;
+    padding: 0 8px max(12px, env(safe-area-inset-bottom));
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-bottom: 0;
+    border-radius: 24px 24px 0 0;
+    overflow: hidden;
+    transform: translateY(105%);
+    visibility: hidden;
+    transition: transform 260ms ease, visibility 0s linear 260ms;
+  }
+
+  .sources-rail.is-open {
+    transform: none;
+    visibility: visible;
+    transition: transform 260ms ease;
+  }
+
+  .sheet-grab {
+    display: block;
+    flex: none;
+    width: 40px;
+    height: 4px;
+    margin: 10px auto 2px;
+    background: var(--border-strong);
+    border-radius: 2px;
+  }
+
+  .rail-heading {
+    flex: none;
+    gap: 10px;
+    justify-content: flex-start;
+    margin: 0 4px 4px;
+    padding: 4px 4px 0 12px;
+  }
+
+  .rail-title {
+    font-size: 21px;
+  }
+
+  .sheet-close {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    margin-left: auto;
+    padding: 0;
+    background: var(--surface-strong);
+    border: 1px solid var(--border);
+    border-radius: 13px;
+    color: var(--text-muted);
+    font-size: 22px;
+    line-height: 1;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .sheet-close:active {
+    background: var(--border);
+    color: var(--text);
+  }
+
+  .rail-hint {
+    flex: none;
+    margin: 0 12px 8px;
+    font-size: 13.5px;
+  }
+
+  .source-list {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+    min-height: 0;
+    padding-bottom: 4px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .source-card {
+    flex: none;
+    border-radius: 16px;
+  }
+
+  .source-toggle {
+    min-height: 64px;
+    padding: 12px;
+  }
+
+  .source-index {
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+    font-size: 14px;
+  }
+
+  .source-title {
+    font-size: 16px;
+  }
+
+  .source-snippet {
+    font-size: 14.5px;
+    background: var(--surface);
+  }
+
+  .source-link {
+    padding: 8px 0;
+    font-size: 13px;
+  }
+
+  .sources-empty {
+    margin: 0 8px 12px;
   }
 }

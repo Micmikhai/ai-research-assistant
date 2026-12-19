@@ -246,3 +246,96 @@
   opacity: 0.6;
   cursor: not-allowed;
 }
+
+/* --------------------------------------------------------------------------
+   Phones: the sidebar becomes a slide-in history drawer over the workspace.
+   The top bar (in ResearchAssistant) opens it; selecting a question or
+   tapping the scrim closes it.
+   -------------------------------------------------------------------------- */
+
+@media (max-width: 820px), (max-width: 1000px) and (max-height: 500px) and (orientation: landscape) {
+  .sidebar {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 30;
+    width: min(84vw, 330px);
+    height: auto;
+    padding: max(14px, env(safe-area-inset-top)) 14px
+      max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+    border: 0;
+    border-right: 1px solid var(--border);
+    border-radius: 0 20px 20px 0;
+    background: var(--surface);
+    overflow: hidden;
+    transform: translateX(-102%);
+    visibility: hidden;
+    transition: transform 260ms ease, visibility 0s linear 260ms;
+  }
+
+  .sidebar.is-open {
+    transform: none;
+    visibility: visible;
+    transition: transform 260ms ease;
+  }
+
+  .sidebar .brand {
+    gap: 10px;
+    padding: 0 2px;
+  }
+
+  .sidebar-close {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    margin-left: auto;
+    padding: 0;
+    background: var(--surface-strong);
+    border: 1px solid var(--border);
+    border-radius: 13px;
+    color: var(--text-muted);
+    font-size: 22px;
+    line-height: 1;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .sidebar-close:active {
+    background: var(--border);
+    color: var(--text);
+  }
+
+  .sidebar .new-question {
+    flex: none;
+    min-height: 46px;
+    border-radius: 14px;
+  }
+
+  .sidebar .sidebar-history {
+    margin-top: 0;
+  }
+
+  .sidebar .project-list {
+    overscroll-behavior: contain;
+  }
+
+  .sidebar .project-item {
+    min-height: 46px;
+    padding: 12px 12px;
+  }
+
+  .sidebar .tip-card {
+    margin-top: 0;
+  }
+
+  .sidebar .account-card {
+    flex: none;
+  }
+
+  .sidebar .sign-out {
+    min-height: 38px;
+    padding: 8px 12px;
+  }
+}

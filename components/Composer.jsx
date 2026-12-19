@@ -40,6 +40,7 @@ export default function Composer({ onSubmit, isLoading }) {
           onChange={(event) => setQuestion(event.target.value)}
           placeholder="Ask a research question…"
           autoComplete="off"
+          enterKeyHint="send"
           maxLength={300}
           disabled={isLoading}
         />

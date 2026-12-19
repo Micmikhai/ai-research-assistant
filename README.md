@@ -32,8 +32,10 @@ models that write the answer).
   another device.
 - **Stay within limits.** Each account gets 10 questions per rolling hour and
   50 per rolling 24 hours. A failed question does not use up a slot.
-- **Use it on a phone.** The three-column layout collapses into one column, with
-  sources moving below the conversation.
+- **Use it on a phone.** The three-column layout becomes a focused single-column
+  app: history and account slide in from a left drawer, sources open in a bottom
+  sheet from a citation chip or the "N sources read" pill, and the composer stays
+  pinned at the bottom.
 
 ---
 
@@ -237,10 +239,11 @@ app/
 
 components/
   ResearchAssistant.jsx              The workspace: thread state, active conversation, history
-  Sidebar.jsx                        History list, tip, account card, sign-out
+                                     (also renders the phone top bar, scrim, and overlay state)
+  Sidebar.jsx                        History list, tip, account card, sign-out; slide-in drawer on phones
   ChatThread.jsx                     Draws exchanges, loading state, and errors
   Composer.jsx                       The question box and send button
-  SourcesPanel.jsx                   Right rail with the latest answer's sources
+  SourcesPanel.jsx                   Sources behind the latest answer; right rail on desktop, bottom sheet on phones
   SignOutButton.jsx                  Ends the session and returns to /login
   SetupNotice.jsx                    Shown when Supabase is not configured yet
 

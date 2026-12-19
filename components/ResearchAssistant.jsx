@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Sidebar from "./Sidebar";
 import ChatThread from "./ChatThread";
 import Composer from "./Composer";
@@ -26,6 +26,15 @@ import {
    component only manages what the user sees.
    ========================================================================== */
 
+// Mirrors the phone/tablet breakpoint in app/styles/utilities.css. Used only
+// inside event handlers, so it never runs during server rendering.
+const MOBILE_QUERY =
+  "(max-width: 820px), (max-width: 1000px) and (max-height: 500px) and (orientation: landscape)";
+
+function isMobileViewport() {
+  return window.matchMedia(MOBILE_QUERY).matches;
+}
+
 export default function ResearchAssistant({
   userEmail,
   initialConversations = []
@@ -37,7 +46,69 @@ export default function ResearchAssistant({
   const [conversationId, setConversationId] = useState(null);
   const [isLoadingConversation, setIsLoadingConversation] = useState(false);
   const [activeSource, setActiveSource] = useState(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [sourcesOpen, setSourcesOpen] = useState(false);
   const requestIdRef = useRef(0);
+  const menuButtonRef = useRef(null);
+  const sourcesButtonRef = useRef(null);
+  const overlayOpen = historyOpen || sourcesOpen;
+
+  // While a drawer or sheet is open on mobile: Escape closes it and the page
+  // behind it does not scroll.
+  useEffect(() => {
+    if (!overlayOpen) {
+      return;
+    }
+
+    function handleKeyDown(event) {
+      if (event.key !== "Escape") {
+        return;
+      }
+
+      if (historyOpen) {
+        closeHistory();
+      } else {
+        closeSources();
+      }
+    }
+
+    document.addEventListener("keydown", handleKeyDown);
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [overlayOpen, historyOpen, sourcesOpen]);
+
+  // Move focus to the overlay's close button when it opens.
+  useEffect(() => {
+    if (historyOpen) {
+      document.querySelector(".sidebar.is-open .sidebar-close")?.focus();
+    }
+  }, [historyOpen]);
+
+  useEffect(() => {
+    if (sourcesOpen) {
+      document.querySelector(".sources-rail.is-open .sheet-close")?.focus();
+    }
+  }, [sourcesOpen]);
+
+  function closeHistory() {
+    setHistoryOpen(false);
+    menuButtonRef.current?.focus();
+  }
+
+  function closeSources() {
+    setSourcesOpen(false);
+    sourcesButtonRef.current?.focus();
+  }
+
+  function closeOverlays() {
+    setHistoryOpen(false);
+    setSourcesOpen(false);
+  }
 
   async function refreshConversations() {
     try {
@@ -100,6 +171,8 @@ export default function ResearchAssistant({
 
   async function handleSelectConversation(id) {
     const requestId = ++requestIdRef.current;
+    setHistoryOpen(false);
+    setSourcesOpen(false);
     setConversationId(id);
     setActive(null);
     setActiveSource(null);
@@ -139,6 +212,8 @@ export default function ResearchAssistant({
 
   function handleNewQuestion() {
     requestIdRef.current += 1;
+    setHistoryOpen(false);
+    setSourcesOpen(false);
     setConversationId(null);
     setMessages([]);
     setActive(null);
@@ -149,6 +224,12 @@ export default function ResearchAssistant({
 
   function handleCitationClick(number) {
     setActiveSource(number);
+
+    // On phones the sources live in a bottom sheet, so a citation opens it.
+    if (isMobileViewport()) {
+      setHistoryOpen(false);
+      setSourcesOpen(true);
+    }
   }
 
   function handleSelectSource(number) {
@@ -181,12 +262,53 @@ export default function ResearchAssistant({
 
   return (
     <div className="app-shell">
+      <header className="mobile-topbar">
+        <button
+          className="mobile-icon-button"
+          type="button"
+          aria-label="Open history"
+          aria-expanded={historyOpen}
+          ref={menuButtonRef}
+          onClick={() => {
+            setSourcesOpen(false);
+            setHistoryOpen(true);
+          }}
+        >
+          <svg viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M3 6h14M3 10h14M3 14h9" />
+          </svg>
+        </button>
+
+        <div className="brand">
+          <span className="brand-avatar" aria-hidden="true">
+            M
+          </span>
+          <div className="brand-copy">
+            <p className="brand-name">Mira</p>
+            <p className="brand-tagline">Your research partner</p>
+          </div>
+        </div>
+
+        <button
+          className="mobile-icon-button"
+          type="button"
+          aria-label="New question"
+          onClick={handleNewQuestion}
+        >
+          <svg viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M10 4v12M4 10h12" />
+          </svg>
+        </button>
+      </header>
+
       <Sidebar
         userEmail={userEmail}
         conversations={conversations}
         activeConversationId={conversationId}
         onNewQuestion={handleNewQuestion}
         onSelectConversation={handleSelectConversation}
+        mobileOpen={historyOpen}
+        onClose={closeHistory}
       />
 
       <main className="workspace">
@@ -205,6 +327,31 @@ export default function ResearchAssistant({
             </span>
             {statusLabel}
           </p>
+
+          {messages.length > 0 ? (
+            <button
+              className="mobile-sources-pill"
+              type="button"
+              aria-label={`Open ${sourceCount} ${
+                sourceCount === 1 ? "source" : "sources"
+              }`}
+              ref={sourcesButtonRef}
+              onClick={() => {
+                setHistoryOpen(false);
+                setSourcesOpen(true);
+              }}
+            >
+              <span className="dots" aria-hidden="true">
+                <i />
+                <i />
+                <i />
+              </span>
+              {sourceCount} {sourceCount === 1 ? "source" : "sources"} read
+              <span className="pill-arrow" aria-hidden="true">
+                ▲
+              </span>
+            </button>
+          ) : null}
         </header>
 
         <ChatThread
@@ -225,6 +372,14 @@ export default function ResearchAssistant({
         answer={latest?.answer ?? ""}
         activeSource={activeSource}
         onSelectSource={handleSelectSource}
+        mobileOpen={sourcesOpen}
+        onClose={closeSources}
+      />
+
+      <div
+        className={`scrim${overlayOpen ? " is-open" : ""}`}
+        aria-hidden="true"
+        onClick={closeOverlays}
       />
     </div>
   );
