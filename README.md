@@ -1,370 +1,443 @@
 # AI Research Assistant
 
-A web research assistant that turns a question into a short, cited answer.
-It searches the web with [Tavily](https://tavily.com), writes the answer from
-those sources with an AI model via [OpenRouter](https://openrouter.ai), shows
-the numbered citations and source list, and saves your conversation history
-per account using [Supabase](https://supabase.com).
+Ask a question, and Mira — the assistant in this app — searches the web, reads
+the most relevant pages, and writes a short answer with numbered citations you
+can click to check her work. Your questions and answers are saved per account,
+so you can come back to them later.
 
 **Live app:** <https://ai-research-assistant-blond-nine.vercel.app>
 
-> **Accounts:** self-serve email + password sign-up with email confirmation,
-> sign-in, and password reset. Production email delivery needs custom SMTP in
-> Supabase - see [Getting started](#getting-started) step 4 and
-> [`supabase/README.md`](./supabase/README.md).
+Mira is built with **Next.js** (the website and its server code), **Supabase**
+(accounts and the database), **Tavily** (web search), and **OpenRouter** (the AI
+models that write the answer).
 
-## Features
+> **Accounts:** people can sign up themselves with email and password, confirm
+> their email, and reset a forgotten password. If you are running your own copy,
+> see [Getting started](#getting-started) for the email settings you need.
 
-- **Cited answers** — each answer is written only from the retrieved pages and
-  links inline `[1]`, `[2]` citations to the source panel.
-- **Automatic web search** — Tavily finds relevant pages and their text; only
-  a short snippet (not the full page) is sent back to the browser.
-- **Saved history** — every question/answer pair is saved in Postgres, listed
-  in the sidebar, and reloads from the server on refresh or after signing in
-  on another device.
-- **Follow-up questions** — asking while a conversation is open adds another
-  exchange to it, with the earlier exchanges passed along so follow-ups like
-  "Show the skeptics' case" keep their subject in both the search and the
-  answer. **New question** starts a fresh conversation.
-- **Email + password accounts** — self-serve sign-up with email confirmation,
-  sign-in, resend-confirmation, and a password-reset flow, all through Supabase
-  Auth with cookie sessions; the home page and every API route require a
-  signed-in user.
-- **Per-user rate limits** — 10 questions per rolling hour and 50 per rolling
-  24 hours. A question that fails to research releases its slot. Quota
-  functions run only through the server's service-role client, so signed-in
-  browsers cannot call them directly to reset their limits.
-- **Fallback model chain** — if one OpenRouter model is rate limited, times out,
-  or returns an empty response, the next configured model is tried. Hidden
-  reasoning is switched off where an endpoint allows it, and kept at low effort
-  with a larger token cap where an endpoint requires reasoning. The chain
-  shares one time budget so it finishes inside the route's 60s limit.
-- **Responsive workspace** — dark three-column theme (sidebar, conversation,
-  sources) that collapses cleanly on mobile, with sources moving below the
-  thread on narrower screens.
+---
 
-Suggestion chips are live: they submit their question as a follow-up.
+## What you can do
+
+- **Get cited answers.** Every answer is written *only* from the pages found
+  during the search, and inline `[1]`, `[2]` markers match the source list.
+- **Ask follow-ups.** While a conversation is open, a new question is added as
+  another exchange. Earlier exchanges are passed along, so follow-ups like
+  "What about the skeptics?" stay on topic. **New question** starts fresh.
+- **Check the sources.** The right-hand panel shows each page's title, site,
+  snippet, and a link. Sources are read on the server; only short snippets are
+  sent to the browser.
+- **Keep your history.** Each question/answer pair is saved in Postgres and
+  listed in the sidebar. It reloads after a refresh or when you sign in on
+  another device.
+- **Stay within limits.** Each account gets 10 questions per rolling hour and
+  50 per rolling 24 hours. A failed question does not use up a slot.
+- **Use it on a phone.** The three-column layout collapses into one column, with
+  sources moving below the conversation.
+
+---
 
 ## How it works
 
+Here is the whole app in one picture:
+
 ```
 Browser
-  ├─ /login  (app/login/LoginForm.jsx) ──► Supabase Auth (email + password)
-  │                                          sets the session cookie
-  └─ /  (ResearchAssistant.jsx, client)
+  ├─ /login  (sign in, sign up, or reset a password)
+  │     └─► Supabase Auth ──► sets a session cookie
+  │
+  └─ /  (the workspace)
+        ├─ POST /api/research ─────────► app/api/research/route.js
+        │     1. Is the user signed in?          no  → 401
+        │     2. Is the question valid?          no  → 400
+        │     3. Reserve a quota slot            full → 429
+        │     4. Search + write the answer
+        │          ├─ Tavily: find up to 5 pages
+        │          ├─ Build a prompt with those pages as [1]…[5]
+        │          └─ OpenRouter: write the cited answer
+        │     5. Save the exchange (best effort)
+        │     6. If step 4 failed, give the slot back
         │
-        ├─ POST /api/research ───────────► app/api/research/route.js
-        │      1. getCurrentUser() ──────► 401 if signed out
-        │      2. validate question ─────► 400 if invalid
-        │      3. consume_research_quota ─► Postgres (SECURITY DEFINER)  ──► 429 + Retry-After
-        │      4. runResearch() ─────────► lib/server/research.js
-        │            ├─ tavily.js ───────► Tavily web search (5 sources)
-        │            ├─ prompt.js ───────► prompt with numbered sources
-        │            └─ llm.js ──────────► OpenRouter model fallback chain
-        │      5. saveExchange() ────────► Postgres (RLS) — best effort
-        │      6. release_research_quota ► if step 4 failed, free the slot
-        │
-        ├─ GET /api/conversations ───────► sidebar history list
-        └─ GET /api/conversations/[id] ──► reopen a saved conversation
+        ├─ GET /api/conversations ──────► sidebar history
+        └─ GET /api/conversations/[id] ─► reopen one conversation
 ```
 
-### Request lifecycle details
+In plain words:
 
-1. A signed-out visitor hitting `/` is redirected to `/login` by `proxy.js`
-   and also by the server page (`app/page.js`). The API routes return JSON
-   `401` instead of redirecting.
-2. `POST /api/research` checks the session, then validates the body: the
-   question must be 3–300 characters and `conversationId`, if present, must be
-   a UUID.
-3. A quota slot is reserved in Postgres before calling any external API, so
-   concurrent requests cannot both use the last slot.
-4. Research runs: Tavily returns up to 5 pages with extracted text, the prompt
-   includes each source's text with `[n]` labels, and the model is asked for a
-   short answer with citations. Full page text never leaves the server.
-5. The question, answer, and source metadata are saved in one conversation.
-   If saving fails, the answer is still returned and the error is logged.
-6. If research fails, the reserved quota slot is released.
+1. **You sign in.** Supabase checks your email and password and gives the
+   browser a cookie. Every later request carries that cookie.
+2. **You ask a question.** The browser sends it to `/api/research`.
+3. **The server checks you.** Signed out? `401`. Too short or too long? `400`.
+   Over your limit? `429` with a "try again later" message.
+4. **A slot is reserved first.** This happens in the database *before* any paid
+   API is called, so two fast requests cannot both sneak past the limit.
+5. **The research runs.** Tavily returns up to five pages with their text. The
+   server builds a prompt that numbers each page, and the model is told to use
+   only those pages and cite them. If one model is busy, the next one is tried.
+6. **The answer is saved and returned.** If saving fails, you still see the
+   answer — it just will not appear in history.
+7. **If anything fails, the slot is released**, so a bad model day does not
+   eat your questions.
+
+---
 
 ## Tech stack
 
-| Layer | Choice |
+| Part | What is used |
 |---|---|
-| Framework | Next.js 16.5.1 (App Router, Cache Components enabled) |
-| UI | React 19.3.1, plain CSS split by section in `app/styles/` |
-| Auth + database | Supabase Auth and Postgres via `@supabase/ssr` and `@supabase/supabase-js` |
+| Website + server | Next.js 16.5.1 (App Router) |
+| Screens | React 19.3.1 with plain CSS files in `app/styles/` |
+| Accounts + database | Supabase Auth and Postgres, accessed with `@supabase/ssr` |
 | Web search | Tavily Search API |
-| Answer model | OpenRouter chat completions with a configurable model fallback chain |
-| Hosting | Vercel (production), `next dev` locally |
+| Answer writing | OpenRouter chat completions, with a fallback list of models |
+| Hosting | Vercel (production), `next dev` (local) |
 
-There is no UI kit, state library, or ORM: components use React state and
-`fetch`, and the database schema lives in SQL migration files.
+There is no UI kit, state library, or ORM. Components use React state and
+`fetch`, and the database is defined by SQL files in `supabase/migrations/`.
+
+---
+
+## Getting started
+
+You need **Node.js 20.9 or newer**, npm, and free accounts at Supabase, Tavily,
+and OpenRouter.
+
+### 1. Install the code
+
+```bash
+git clone https://github.com/Micmikhai/ai-research-assistant.git
+cd ai-research-assistant
+npm install
+```
+
+### 2. Create `.env.local`
+
+Make a file called `.env.local` in the project root (it is gitignored, so it
+never goes to GitHub) and add:
+
+| Variable | Needed | What it is |
+|---|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | Yes | Your Supabase project URL |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Yes | Supabase's public ("anon") key — safe in a browser |
+| `SUPABASE_SERVICE_ROLE_KEY` | Yes | Supabase's secret key — **server only**, never put `NEXT_PUBLIC_` on it |
+| `TAVILY_API_KEY` | Yes | Web search key from <https://app.tavily.com> |
+| `OPENROUTER_API_KEY` | Yes | AI key from <https://openrouter.ai/keys> |
+| `OPENROUTER_MODEL` | No | Comma-separated model list; defaults to free models in `lib/server/llm.js` |
+
+`NEXT_PUBLIC_` means "this value is visible in the browser". The service-role
+key must **not** have that prefix: it can read and write everything, so it is
+used only on the server (by the rate limiter) and must never be shared.
+
+Restart the dev server after editing `.env.local`.
+
+### 3. Create the database tables
+
+In Supabase, open **SQL Editor → New query** and run these two files, in order:
+
+1. [`supabase/migrations/0001_phase5_auth_history.sql`](./supabase/migrations/0001_phase5_auth_history.sql)
+2. [`supabase/migrations/0002_phase6_server_only_quota.sql`](./supabase/migrations/0002_phase6_server_only_quota.sql)
+
+They create the `conversations`, `messages`, and `research_requests` tables,
+their safety rules ("Row Level Security"), triggers, and the quota functions.
+Both are safe to run again.
+
+### 4. Set up accounts and email
+
+In the Supabase dashboard, under **Authentication**:
+
+- **Sign In / Providers → Email**
+  - Turn **Allow new users to sign up** *on* if you want anyone to register.
+    Turn it off to keep the app invite-only.
+  - Keep **Confirm email** *on* so addresses are verified before first use.
+- **Emails → SMTP Settings**
+  - Turn on **Enable Custom SMTP**. Supabase's built-in mailer is only for
+    testing and is heavily rate limited, so real users often never get their
+    email. The free plans from Brevo or Resend work well; exact values are in
+    [`supabase/README.md`](./supabase/README.md#custom-smtp).
+- **URL Configuration**
+  - **Site URL:** your app's address, e.g.
+    `https://ai-research-assistant-blond-nine.vercel.app`
+  - **Redirect URLs:** add both `<your-app-url>/auth/callback` and
+    `<your-app-url>/auth/reset` (plus the `http://localhost:3000` versions for
+    local development).
+
+If you are just testing locally and do not want to set up email yet, turn
+**Confirm email** *off*. Sign-up then signs the user in immediately.
+
+### 5. Run it
+
+```bash
+npm run dev
+```
+
+On Windows PowerShell, if plain `npm` is blocked, use `npm.cmd run dev`.
+
+Open <http://localhost:3000>. Signed out, you land on `/login`: create an
+account with **Create one**, or sign in with an existing one.
+
+> If the Supabase variables are missing, the app shows a friendly "Connect
+> Supabase" setup screen instead of the workspace.
+
+---
+
+## Accounts and email links
+
+There are three email flows, and they are easy to mix up:
+
+| Flow | Where it starts | What the email opens |
+|---|---|---|
+| Sign up | `/login` → **Create one** | `/auth/callback`, then `/` |
+| Forgot password | `/login` → **Forgot password?** | `/auth/reset`, then `/reset-password` |
+| Resend confirmation | `/login` after an "unconfirmed email" error | `/auth/callback`, then `/` |
+
+**Why the links go through the server:** Supabase emails contain a one-time
+code. Instead of trusting the URL to say where to go, our server routes
+exchange that code for a session and then redirect to a path **fixed in code**
+(`/` or `/reset-password`). That means the link cannot be edited to send someone
+to another website.
+
+**One small catch:** a reset link only works in the same browser that asked for
+it. The browser holds a short-lived secret ("PKCE verifier") that proves the
+request came from there. That is a security feature; it also means clicking a
+reset link on your phone after requesting it on your laptop will not work.
+
+**Before real users arrive:**
+
+- Configure custom SMTP (see step 4) or confirmation and reset emails may never
+  arrive.
+- Add the redirect URLs to Supabase, or links may fall back to the wrong site.
+- Remember that anyone can create an account. Per-account limits do not stop
+  somebody from making several accounts to use your API credits. Enable
+  **CAPTCHA** (Cloudflare Turnstile or hCaptcha) under **Authentication →
+  Attack Protection** if that concerns you — the forms would also need to pass a
+  `captchaToken`, which is a small code change. Or switch sign-ups off.
+
+---
 
 ## Project structure
 
 ```
 app/
-  page.js                              Home (server): checks session, loads history, renders workspace
-  layout.js                            Root layout, fonts, metadata, CSS imports
-  login/page.js                        Login (server): redirects signed-in users to /
-  login/LoginForm.jsx                  Sign-in / sign-up / password-reset request form
-  reset-password/page.js               Choose-new-password page (opened by a reset email link)
-  reset-password/ResetPasswordForm.jsx New password + confirm form
-  auth/callback/route.js               Exchanges a sign-up confirmation code for a session cookie
-  auth/reset/route.js                  Exchanges a password-reset code for a session cookie
-  api/research/route.js                POST /api/research — auth, validation, quota, research, save
-  api/conversations/route.js           GET /api/conversations — sidebar history list
-  api/conversations/[id]/route.js      GET /api/conversations/[id] — one saved conversation
-  styles/*.css                         base, layout, sidebar, chat, composer, sources, auth, utilities
+  layout.js                          Root layout: fonts, metadata, CSS
+  page.js                            Home: checks the session, loads history, shows the workspace
+  styles/                            One CSS file per area (base, layout, sidebar, chat, …)
+
+  login/page.js                      Login page (sends signed-in users to /)
+  login/LoginForm.jsx                Sign in / sign up / forgot password, with friendly messages
+
+  reset-password/page.js             "Choose a new password" page (opened by a reset email)
+  reset-password/ResetPasswordForm.jsx  New password + confirm
+
+  auth/callback/route.js             Turns a sign-up confirmation code into a session, then opens /
+  auth/reset/route.js                Turns a password-reset code into a session, then opens /reset-password
+
+  api/research/route.js              POST /api/research: auth → validate → quota → research → save
+  api/conversations/route.js         GET /api/conversations: the sidebar list
+  api/conversations/[id]/route.js    GET one saved conversation with its messages
 
 components/
-  ResearchAssistant.jsx                Client container: thread state, active conversation, history
-  Sidebar.jsx                          History list, dismissible tip, account card, sign-out
-  ChatThread.jsx                       Renders exchanges, loading and error states
-  Composer.jsx                         Question input and submit button
-  SourcesPanel.jsx                     Right rail: numbered sources for the latest answer
-  SignOutButton.jsx                    Ends the Supabase session and returns to /login
-  SetupNotice.jsx                      Friendly setup screen shown when Supabase env vars are missing
+  ResearchAssistant.jsx              The workspace: thread state, active conversation, history
+  Sidebar.jsx                        History list, tip, account card, sign-out
+  ChatThread.jsx                     Draws exchanges, loading state, and errors
+  Composer.jsx                       The question box and send button
+  SourcesPanel.jsx                   Right rail with the latest answer's sources
+  SignOutButton.jsx                  Ends the session and returns to /login
+  SetupNotice.jsx                    Shown when Supabase is not configured yet
 
 lib/
-  client/api.js                        Browser fetch wrappers for the API routes
-  server/research.js                   Orchestrates search -> prompt -> answer
-  server/tavily.js                     Tavily search client (server only)
-  server/prompt.js                     Builds the grounded-answer system/user messages
-  server/llm.js                        OpenRouter client with model fallback chain
-  server/history.js                    Conversation list/detail/save helpers (RLS-scoped queries)
-  server/rate-limit.js                 HOUR_LIMIT / DAY_LIMIT constants and RPC wrappers
-  server/errors.js                     AppError class carrying HTTP status and error code
-  supabase/config.js                   Shared env-var reader (isSupabaseConfigured, cookie options)
-  supabase/client.js                   Browser Supabase client
-  supabase/server.js                   Server Supabase client + getCurrentUser()
-  supabase/admin.js                    Service-role client (server only, rate-limit RPCs)
-  supabase/proxy.js                    Session refresh and optimistic auth redirects
-  supabase/auth-callback.js            Shared code-exchange helper for the email link routes
+  client/api.js                      Browser-side fetch helpers for the API routes
+  server/research.js                 Runs search → prompt → answer
+  server/tavily.js                   Talks to Tavily (server only)
+  server/prompt.js                   Builds the "use only these sources" prompt
+  server/llm.js                      Talks to OpenRouter, tries models in order
+  server/history.js                  Loads and saves conversations (always scoped to the user)
+  server/rate-limit.js               Limit numbers and quota function calls
+  server/errors.js                   A small error type carrying an HTTP status and code
+  supabase/config.js                 Reads env vars, checks setup, shared cookie settings
+  supabase/client.js                 Supabase client for the browser
+  supabase/server.js                 Supabase client for the server + getCurrentUser()
+  supabase/admin.js                  Secret-key client, used only by the rate limiter
+  supabase/proxy.js                  Refreshes sessions and does friendly redirects
+  supabase/auth-callback.js          Shared code-exchange logic for the two email routes
 
-proxy.js                               Next.js 16 proxy (formerly middleware): runs supabase/proxy
+proxy.js                             Next.js 16 "proxy" (formerly middleware): runs on each request
 supabase/
-  migrations/0001_phase5_auth_history.sql          Tables, indexes, RLS policies, triggers, grants
-  migrations/0002_phase6_server_only_quota.sql     Service-role-only quota functions
-  README.md                            Detailed Supabase and Vercel setup notes
+  migrations/0001_…sql               Tables, indexes, RLS rules, triggers, grants
+  migrations/0002_…sql               Server-only quota functions
+  README.md                          More detailed Supabase/Vercel setup notes
 ```
 
-### How the pieces connect
+### How the files fit together
 
-- **Server vs. client:** files under `lib/server/` and `lib/supabase/server.js`
-  read secret keys and are imported only by server components or API routes.
-  Client components import only `lib/client/api.js` and `lib/supabase/client.js`.
-- **Security is layered:** `proxy.js` provides smooth redirects and cookie
-  refresh, but it is not the security boundary. Each API route checks the
-  session itself, and Postgres Row Level Security is the final gate on data.
-- **The Supabase `service_role` key stays on the server.** User-data queries
-  use the anon key plus the user's session, so RLS still applies. The
-  service-role client (`lib/supabase/admin.js`) is imported only by
-  `lib/server/rate-limit.js`, and the quota functions are revoked from the
-  browser-facing `authenticated` role.
-- **Security headers** are set in `next.config.mjs`: a Content-Security-Policy
-  (including `frame-ancestors 'none'`), `X-Frame-Options: DENY`,
-  `X-Content-Type-Options: nosniff`, `Referrer-Policy`, and
-  `Permissions-Policy`. The home page and API responses are marked
-  `Cache-Control: private, no-store` so shared caches never store per-user
-  content. Session cookies get `Secure` in production (`SameSite=Lax`).
-- **Source links** are filtered to `http:`/`https:` URLs before they reach the
-  sources panel.
+- **Two worlds: browser and server.** Files in `lib/server/` and
+  `lib/supabase/server.js` can see secrets, so they are imported only by server
+  code. Client components import only `lib/client/api.js` and
+  `lib/supabase/client.js`. If a secret ever needed to be in a client file, Next
+  would expose it — this split is what prevents that.
+- **The page fetches history on the server.** `app/page.js` reads the session,
+  loads the conversation list, and passes it to `ResearchAssistant.jsx`, which
+  then handles everything interactive.
+- **Saving a question is the server's job.** The browser never writes to the
+  database directly; it calls `/api/research`, and the server saves the result.
 
-## Getting started
-
-Requirements: Node.js **20.9 or newer**, npm, a Supabase project, a Tavily API
-key, and an OpenRouter API key.
-
-1. **Install dependencies**
-
-   ```bash
-   npm install
-   ```
-
-2. **Create `.env.local`**
-
-   Create `.env.local` in the project root and add the following values:
-
-   | Variable | Required | Purpose |
-   |---|---|---|
-   | `TAVILY_API_KEY` | Yes | Web search — create a free key at <https://app.tavily.com> |
-   | `OPENROUTER_API_KEY` | Yes | AI model access — create a key at <https://openrouter.ai/keys> |
-   | `OPENROUTER_MODEL` | No | Comma-separated fallback chain, first = preferred. Defaults to free models in `lib/server/llm.js` |
-   | `NEXT_PUBLIC_SUPABASE_URL` | Yes | Supabase project URL (Project Settings → API) |
-   | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Yes | Supabase anon / publishable key (safe in the browser) |
-   | `SUPABASE_SERVICE_ROLE_KEY` | Yes | Supabase `service_role` / secret key, **server-only** (never prefix with `NEXT_PUBLIC_`). Used only by the rate limiter |
-
-   `.env.local` is gitignored. Restart the dev server after editing it.
-
-3. **Set up the database**
-
-   In the Supabase dashboard, open **SQL Editor → New query**, paste the
-   contents of
-   [`supabase/migrations/0001_phase5_auth_history.sql`](./supabase/migrations/0001_phase5_auth_history.sql),
-   and run it. Then do the same for
-   [`supabase/migrations/0002_phase6_server_only_quota.sql`](./supabase/migrations/0002_phase6_server_only_quota.sql).
-   Both are safe to run again.
-
-   These create the `conversations`, `messages`, and `research_requests`
-   tables, their Row Level Security policies, triggers, table grants, and the
-   `consume_research_quota` / `release_research_quota` functions (callable
-   only by `service_role` after 0002).
-
-4. **Auth settings (email + password)**
-
-   In **Authentication → Sign In / Providers → Email**:
-
-   - Turn **Allow new users to sign up** *on* so the "Create one" form works.
-   - Keep **Confirm email** *on* so addresses are verified before signing in.
-     Users get a confirmation link; unconfirmed users can request another from
-     the sign-in form.
-   - In **Authentication → Emails → SMTP Settings**, turn on **Enable Custom
-     SMTP** so confirmation and password-reset emails actually arrive.
-     Supabase's built-in sender is heavily rate limited. See
-     [`supabase/README.md`](./supabase/README.md#custom-smtp) for Resend and
-     Brevo values.
-   - In **Authentication → URL Configuration**, set **Site URL** to your app
-     URL and add both `<your-app-url>/auth/callback` and
-     `<your-app-url>/auth/reset` to **Redirect URLs** (keep the
-     `http://localhost:3000` versions for local development).
-
-   For local development without SMTP, you can turn **Confirm email** off; the
-   sign-up form then logs the user in immediately.
-
-5. **Run the dev server**
-
-   ```bash
-   npm run dev
-   ```
-
-   On Windows PowerShell where `npm` may be blocked, use `npm.cmd run dev`.
-   Open <http://localhost:3000> — signed out, you land on `/login`. Create an
-   account with the "Create one" link, or sign in with an existing one.
-
-> If the Supabase variables are missing, the app shows a "Connect Supabase"
-> setup screen instead of the workspace.
-
-## Authentication and data isolation
-
-- **Sessions** are stored in HTTP cookies managed by `@supabase/ssr`.
-  `proxy.js` refreshes them on page requests so a long-open tab does not lose
-  its session. Cookies are `SameSite=Lax` and `Secure` in production. They are
-  readable by JavaScript (required by the `@supabase/ssr` browser client), so
-  the CSP and lack of unsafe DOM sinks are what keep scripts trustworthy.
-- **API guard:** every API route calls `getCurrentUser()` and returns
-  `401 not_authenticated` when no valid session exists.
-- **Row Level Security:** every row carries `user_id = auth.uid()`.
-  Policies on `conversations` and `messages` only allow owners to read and
-  write their rows, and the `messages` policy additionally checks that the
-  parent conversation belongs to the same user. `research_requests` is fully
-  server-managed: users have no table privileges on it at all.
-- **Table grants:** the `authenticated` role gets the minimum privileges it
-  needs; `anon` gets none. Users cannot read, insert, or edit usage rows.
-- **Quota functions:** `consume_research_quota` and `release_research_quota`
-  run as `SECURITY DEFINER` and are executable only by `service_role`. The
-  server calls them with the service-role client and passes the signed-in
-  user's id explicitly. `consume_research_quota` takes a per-user advisory
-  lock, counts recent rows, and inserts a row if under both limits;
-  `release_research_quota` deletes only a reservation matching both the user
-  id and request id.
+---
 
 ## API routes
 
-| Route | Method | Success | Notes |
+| Route | Method | Success | What it does |
 |---|---|---|---|
-| `/api/research` | `POST` | `200 { question, answer, sources, conversationId }` | Body: `{ question, conversationId? }`. Errors: `400` invalid body/question, `401` signed out, `429` rate limited with `Retry-After`, `502`/`504` model or search failure, `503` auth or rate-limit storage unavailable |
-| `/api/conversations` | `GET` | `200 { conversations: [{ id, title, updatedAt }] }` | Signed-in user's conversations, newest first (up to 50) |
-| `/api/conversations/[id]` | `GET` | `200 { conversation, messages: [{ id, question, answer, sources }] }` | `404 not_found` for invalid ids and conversations that do not belong to the caller |
-| `/auth/callback` | `GET` | Redirect to `/` | Exchanges a Supabase sign-up confirmation code for a session; on failure redirects to `/login?error=link_failed` |
-| `/auth/reset` | `GET` | Redirect to `/reset-password` | Exchanges a Supabase password-reset code for a session; on failure redirects to `/login?error=link_failed` |
+| `/api/research` | `POST` | `200 { question, answer, sources, conversationId }` | Body: `{ question, conversationId? }`. Answers a question and saves it |
+| `/api/conversations` | `GET` | `200 { conversations: [{ id, title, updatedAt }] }` | The signed-in user's conversations, newest first (up to 50) |
+| `/api/conversations/[id]` | `GET` | `200 { conversation, messages: [...] }` | One conversation with its question/answer pairs |
+| `/auth/callback` | `GET` | Redirect to `/` | Confirms a new account |
+| `/auth/reset` | `GET` | Redirect to `/reset-password` | Opens the password-reset form |
 
-Error responses have the shape `{ error: { message, code } }`. The browser
-shows `message` to the user, and `code` is available for debugging.
+`POST /api/research` errors:
 
-The route declares `maxDuration = 60` because search plus a free OpenRouter
-model can take 20–40 seconds.
+| Status | Code | Meaning |
+|---|---|---|
+| `400` | `invalid_json`, `question_too_short`, `question_too_long` | The body is not JSON, or the question is not 3–300 characters |
+| `401` | `not_authenticated` | No valid session |
+| `429` | `rate_limited` | Hourly or daily limit reached; `Retry-After` says how long to wait |
+| `502` / `504` | `search_failed`, `search_rate_limited`, `llm_failed`, `llm_timeout`, … | Tavily or the models failed |
+| `503` | `auth_not_configured`, `rate_limit_unavailable` | A setting or key is missing; nothing was charged |
+
+Errors always look like `{ error: { message, code } }`. The browser shows
+`message` to the user; `code` is for debugging.
+
+The research route allows up to **60 seconds** (`maxDuration = 60`), because a
+web search plus a free AI model can take 20–40 seconds.
+
+---
 
 ## Rate limiting
 
-Limits live in `lib/server/rate-limit.js`:
+The limits live in `lib/server/rate-limit.js`:
 
 ```js
 export const HOUR_LIMIT = 10;
 export const DAY_LIMIT = 50;
 ```
 
-Change those numbers and restart — no database migration is needed, because
-the values are passed into the `consume_research_quota` function at call time
-(through the server-only service-role client).
+Change the numbers, restart, and you are done — no migration is needed because
+the values are passed into the database function on each call.
 
-- Counting is done in Postgres over a rolling 1 hour and rolling 24 hours, so
-  limits are shared across all serverless instances and devices.
-- A request over a limit gets `429 { error: { code: "rate_limited" } }` with a
-  `Retry-After` header in seconds and a friendly "try again in about N
-  minutes" message.
-- If the research request fails after reserving a slot, the slot is released
-  and does not count against the user.
-- `cleanup_old_research_requests()` is an optional housekeeping function; rows
-  older than 7 days no longer affect limits and can be removed by a scheduled
-  job if desired.
+How it behaves:
 
-## Deployment (Vercel)
+- **Rolling windows.** "10 per hour" means the last 60 minutes, not a clock
+  hour; the same for 50 per 24 hours.
+- **Shared across everything.** Counting happens in Postgres, so all serverless
+  copies of the app and all of a user's devices see the same count.
+- **Reserve first, release on failure.** A slot is taken before paid APIs run
+  and returned if research fails.
+- **Server-only.** The functions that count usage are executable only by the
+  server's secret key. A signed-in browser cannot call them to reset its own
+  limits.
+- **Housekeeping is optional.** `cleanup_old_research_requests()` deletes rows
+  older than 7 days; those rows no longer affect limits anyway.
 
-The live app is deployed on Vercel from the `main` branch of
-`Micmikhai/ai-research-assistant` at
-<https://ai-research-assistant-blond-nine.vercel.app>.
+---
+
+## Security in plain terms
+
+- **Sign-in is checked twice.** `proxy.js` gives smooth redirects, but each API
+  route also calls `getCurrentUser()` itself. Redirects are convenience; the
+  route check is the real lock.
+- **The database enforces ownership.** Every row has a `user_id`. Postgres "Row
+  Level Security" rules mean users can only read and write their own
+  conversations and messages, even if they call the database directly.
+- **The secret key stays on the server.** Normal queries use the public key plus
+  the user's session, so those rules apply. The `service_role` client
+  (`lib/supabase/admin.js`) is used by one file only, the rate limiter, and the
+  quota functions are revoked from the browser-facing role.
+- **Security headers.** `next.config.mjs` sends a Content-Security-Policy
+  (blocks unknown scripts, frames, and objects), `X-Frame-Options: DENY`,
+  `X-Content-Type-Options: nosniff`, `Referrer-Policy`, and `Permissions-Policy`.
+- **Private caching.** The home page and API responses are sent with
+  `Cache-Control: private, no-store`, so shared caches never keep one user's
+  content for another.
+- **Cookies.** Session cookies are `SameSite=Lax` and `Secure` in production.
+  They are readable by JavaScript because Supabase's browser client needs that;
+  the CSP and the lack of unsafe DOM writes are what keep that safe.
+- **Links are checked.** Source URLs must start with `http:` or `https:` before
+  they reach the sources panel.
+- **Email links cannot redirect elsewhere.** The destination is fixed by the
+  route, and the reset request always says "if an account exists" so it does not
+  reveal which emails are registered.
+
+---
+
+## Deploying to Vercel
+
+The live app deploys from the `main` branch of
+`Micmikhai/ai-research-assistant`.
 
 To deploy your own copy:
 
-1. Import the repository at <https://vercel.com/new>. Vercel detects Next.js
-   automatically — no `vercel.json` is needed.
-2. Add the six environment variables from the table above under **Project
-   Settings → Environment Variables** (all can be enabled for Production and
-   Preview). Never commit `.env.local`.
-3. Deploy. If you already ran the earlier migration on this database, run
-   `supabase/migrations/0002_phase6_server_only_quota.sql` before the first
-   request after deploying — otherwise the quota functions remain callable by
-   signed-in browsers.
-4. In Supabase **Authentication → URL Configuration**, set **Site URL** to
-   the deployment URL and add both `<deployment-url>/auth/callback` and
-   `<deployment-url>/auth/reset` to **Redirect URLs**. Configure custom SMTP
-   under **Authentication → Emails → SMTP Settings** so confirmation and reset
-   emails deliver.
-5. Smoke test the live URL: signed-out `/` should redirect to `/login`,
-   signed-out API calls should return `401`, and signing in should load your
-   history.
+1. Import the repo at <https://vercel.com/new>. Vercel detects Next.js; no
+   `vercel.json` is needed.
+2. Add the six variables from the env table under **Project Settings →
+   Environment Variables**. Enable them for Production (and Preview if you
+   want previews to work; without the service-role key, asking on a preview
+   returns `503 rate_limit_unavailable`).
+3. Deploy. If the database was set up earlier, make sure migration `0002` has
+   been run; otherwise the quota functions are still callable by signed-in
+   browsers.
+4. In Supabase, set the **Site URL** to the deployment URL, add
+   `<deployment-url>/auth/callback` and `<deployment-url>/auth/reset` to
+   **Redirect URLs**, and configure custom SMTP.
+5. Smoke test: signed-out `/` should redirect to `/login`, signed-out API calls
+   should return `401`, and signing in should load history.
 
-See [`supabase/README.md`](./supabase/README.md) for the same steps from the
-Supabase side.
+More Supabase-specific notes (including Brevo/Resend SMTP values) are in
+[`supabase/README.md`](./supabase/README.md).
+
+---
+
+## Troubleshooting
+
+| Symptom | Likely cause | Fix |
+|---|---|---|
+| Setup screen instead of the app | Supabase env vars missing | Fill `.env.local` and restart |
+| Asking returns `503 rate_limit_unavailable` | `SUPABASE_SERVICE_ROLE_KEY` missing | Add it to `.env.local` / Vercel, then redeploy |
+| Asking returns `503 auth_unavailable` | Anon key/URL wrong or Supabase down | Check the Supabase variables |
+| Confirmation/reset email never arrives | No custom SMTP, or it went to spam | Configure SMTP; check Brevo/Resend logs and spam |
+| Email link lands on `localhost` or fails | Redirect URLs not allowed in Supabase | Add `/auth/callback` and `/auth/reset` under URL Configuration |
+| Reset link says invalid | Opened in a different browser than requested, or expired | Request a new link in the browser you will use |
+| "All models busy or timed out" | Free OpenRouter models are shared | Wait a minute and retry; a failed ask does not use a slot |
+| `next dev` refuses to start | Another dev server is already on port 3000 | Stop the old process, then start again |
+| `npm` is blocked in PowerShell | Windows execution policy | Use `npm.cmd run dev` / `npm.cmd run build` |
+
+---
 
 ## Notes and limitations
 
-- **Free OpenRouter models are shared and intermittent.** A model may be rate
-  limited, slow, or return an empty response; the fallback chain tries the next
-  one (and retries reasoning-only endpoints at low effort), but occasionally
-  all fail or run out of time and the app returns a friendly error while
-  releasing the rate-limit slot. Free-tier OpenRouter accounts also have daily
-  request caps that can affect busy production use.
-- **Email delivery needs custom SMTP in production.** Supabase's built-in
-  email sender is heavily rate limited and only meant for testing. Enable
-  custom SMTP (Resend, Brevo, SendGrid, etc.) under **Authentication → Emails
-  → SMTP Settings** before relying on confirmation or password-reset emails.
-- **Public sign-ups share the per-user quota.** Anyone can create an account,
-  so the per-account limits do not stop someone from registering multiple
-  accounts to consume OpenRouter/Tavily credits. Enable **CAPTCHA** (Cloudflare
-  Turnstile or hCaptcha) in Supabase Auth attack protection, or switch
-  sign-ups off if the app should stay invite-only.
-- **History saving is best-effort.** If the database write fails after the
-  answer is generated, the user still sees the answer; the exchange just is
-  not saved.
+- **Free AI models are shared and intermittent.** A model can be rate limited,
+  slow, or return nothing. The app tries the next one and retries
+  reasoning-only models at low effort, but occasionally all fail; you get a
+  friendly error and your quota slot is returned.
+- **History saving is best-effort.** If the database write fails after an
+  answer, you still see the answer, but it will not be in the sidebar.
+- **Email needs real SMTP in production.** Supabase's built-in sender is for
+  testing only. Also, mail sent "from" a free Gmail address may land in spam;
+  using your own domain later improves deliverability.
+- **Public sign-ups share per-account limits.** Multiple accounts mean multiple
+  quotas. Use CAPTCHA or invite-only sign-ups if that matters for your usage
+  costs.
+- **Previews need the key too.** With the service-role key set for Production
+  only, asking on a Preview deployment returns `503 rate_limit_unavailable`.
+
+---
 
 ## Scripts
 
 | Command | What it does |
 |---|---|
-| `npm run dev` | Start the development server at <http://localhost:3000> |
-| `npm run build` | Production build |
+| `npm run dev` | Start the dev server at <http://localhost:3000> |
+| `npm run build` | Create a production build |
 | `npm run start` | Serve the production build locally |
+
+---
 
 ## License
 
