@@ -27,7 +27,9 @@ per account using [Supabase](https://supabase.com).
 - **Email + password login** — Supabase Auth with cookie sessions; the home
   page and every API route require a signed-in user.
 - **Per-user rate limits** — 10 questions per rolling hour and 50 per rolling
-  24 hours. A question that fails to research releases its slot.
+  24 hours. A question that fails to research releases its slot. Quota
+  functions run only through the server's service-role client, so signed-in
+  browsers cannot call them directly to reset their limits.
 - **Fallback model chain** — if one OpenRouter model is rate limited, times out,
   or returns an empty response, the next configured model is tried. Hidden
   reasoning is switched off where an endpoint allows it, and kept at low effort
@@ -91,7 +93,7 @@ Browser
 | Hosting | Vercel (production), `next dev` locally |
 
 There is no UI kit, state library, or ORM: components use React state and
-`fetch`, and the database schema lives in one SQL migration.
+`fetch`, and the database schema lives in SQL migration files.
 
 ## Project structure
 
@@ -125,14 +127,16 @@ lib/
   server/history.js                    Conversation list/detail/save helpers (RLS-scoped queries)
   server/rate-limit.js                 HOUR_LIMIT / DAY_LIMIT constants and RPC wrappers
   server/errors.js                     AppError class carrying HTTP status and error code
-  supabase/config.js                   Shared env-var reader (isSupabaseConfigured)
+  supabase/config.js                   Shared env-var reader (isSupabaseConfigured, cookie options)
   supabase/client.js                   Browser Supabase client
   supabase/server.js                   Server Supabase client + getCurrentUser()
+  supabase/admin.js                    Service-role client (server only, rate-limit RPCs)
   supabase/proxy.js                    Session refresh and optimistic auth redirects
 
 proxy.js                               Next.js 16 proxy (formerly middleware): runs supabase/proxy
 supabase/
-  migrations/0001_phase5_auth_history.sql   Tables, indexes, RLS policies, triggers, quota functions, grants
+  migrations/0001_phase5_auth_history.sql          Tables, indexes, RLS policies, triggers, grants
+  migrations/0002_phase6_server_only_quota.sql     Service-role-only quota functions
   README.md                            Detailed Supabase and Vercel setup notes
 ```
 
@@ -144,9 +148,19 @@ supabase/
 - **Security is layered:** `proxy.js` provides smooth redirects and cookie
   refresh, but it is not the security boundary. Each API route checks the
   session itself, and Postgres Row Level Security is the final gate on data.
-- **The app never uses the Supabase `service_role` key.** The browser and
-  server both use only the publishable/anon key, so a bug in app code still
-  cannot read another user's rows.
+- **The Supabase `service_role` key stays on the server.** User-data queries
+  use the anon key plus the user's session, so RLS still applies. The
+  service-role client (`lib/supabase/admin.js`) is imported only by
+  `lib/server/rate-limit.js`, and the quota functions are revoked from the
+  browser-facing `authenticated` role.
+- **Security headers** are set in `next.config.mjs`: a Content-Security-Policy
+  (including `frame-ancestors 'none'`), `X-Frame-Options: DENY`,
+  `X-Content-Type-Options: nosniff`, `Referrer-Policy`, and
+  `Permissions-Policy`. The home page and API responses are marked
+  `Cache-Control: private, no-store` so shared caches never store per-user
+  content. Session cookies get `Secure` in production (`SameSite=Lax`).
+- **Source links** are filtered to `http:`/`https:` URLs before they reach the
+  sources panel.
 
 ## Getting started
 
@@ -169,7 +183,8 @@ key, and an OpenRouter API key.
    | `OPENROUTER_API_KEY` | Yes | AI model access — create a key at <https://openrouter.ai/keys> |
    | `OPENROUTER_MODEL` | No | Comma-separated fallback chain, first = preferred. Defaults to free models in `lib/server/llm.js` |
    | `NEXT_PUBLIC_SUPABASE_URL` | Yes | Supabase project URL (Project Settings → API) |
-   | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Yes | Supabase anon / publishable key (never the `service_role` key) |
+   | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Yes | Supabase anon / publishable key (safe in the browser) |
+   | `SUPABASE_SERVICE_ROLE_KEY` | Yes | Supabase `service_role` / secret key, **server-only** (never prefix with `NEXT_PUBLIC_`). Used only by the rate limiter |
 
    `.env.local` is gitignored. Restart the dev server after editing it.
 
@@ -178,11 +193,14 @@ key, and an OpenRouter API key.
    In the Supabase dashboard, open **SQL Editor → New query**, paste the
    contents of
    [`supabase/migrations/0001_phase5_auth_history.sql`](./supabase/migrations/0001_phase5_auth_history.sql),
-   and run it. It is safe to run again.
+   and run it. Then do the same for
+   [`supabase/migrations/0002_phase6_server_only_quota.sql`](./supabase/migrations/0002_phase6_server_only_quota.sql).
+   Both are safe to run again.
 
-   This creates the `conversations`, `messages`, and `research_requests`
+   These create the `conversations`, `messages`, and `research_requests`
    tables, their Row Level Security policies, triggers, table grants, and the
-   `consume_research_quota` / `release_research_quota` functions.
+   `consume_research_quota` / `release_research_quota` functions (callable
+   only by `service_role` after 0002).
 
 4. **Auth settings (sign-ups off)**
 
@@ -220,19 +238,25 @@ key, and an OpenRouter API key.
 
 - **Sessions** are stored in HTTP cookies managed by `@supabase/ssr`.
   `proxy.js` refreshes them on page requests so a long-open tab does not lose
-  its session.
+  its session. Cookies are `SameSite=Lax` and `Secure` in production. They are
+  readable by JavaScript (required by the `@supabase/ssr` browser client), so
+  the CSP and lack of unsafe DOM sinks are what keep scripts trustworthy.
 - **API guard:** every API route calls `getCurrentUser()` and returns
   `401 not_authenticated` when no valid session exists.
 - **Row Level Security:** every row carries `user_id = auth.uid()`.
   Policies on `conversations` and `messages` only allow owners to read and
   write their rows, and the `messages` policy additionally checks that the
-  parent conversation belongs to the same user. `research_requests` is
-  read-only for users; it is written only by the quota functions.
+  parent conversation belongs to the same user. `research_requests` is fully
+  server-managed: users have no table privileges on it at all.
 - **Table grants:** the `authenticated` role gets the minimum privileges it
-  needs; `anon` gets none. Users cannot insert or edit usage rows directly.
-- **Quota functions:** `consume_research_quota` takes a per-user advisory
+  needs; `anon` gets none. Users cannot read, insert, or edit usage rows.
+- **Quota functions:** `consume_research_quota` and `release_research_quota`
+  run as `SECURITY DEFINER` and are executable only by `service_role`. The
+  server calls them with the service-role client and passes the signed-in
+  user's id explicitly. `consume_research_quota` takes a per-user advisory
   lock, counts recent rows, and inserts a row if under both limits;
-  `release_research_quota` deletes only the caller's own reservation.
+  `release_research_quota` deletes only a reservation matching both the user
+  id and request id.
 
 ## API routes
 
@@ -259,7 +283,8 @@ export const DAY_LIMIT = 50;
 ```
 
 Change those numbers and restart — no database migration is needed, because
-the values are passed into the `consume_research_quota` function at call time.
+the values are passed into the `consume_research_quota` function at call time
+(through the server-only service-role client).
 
 - Counting is done in Postgres over a rolling 1 hour and rolling 24 hours, so
   limits are shared across all serverless instances and devices.
@@ -282,10 +307,13 @@ To deploy your own copy:
 
 1. Import the repository at <https://vercel.com/new>. Vercel detects Next.js
    automatically — no `vercel.json` is needed.
-2. Add the five environment variables from the table above under **Project
+2. Add the six environment variables from the table above under **Project
    Settings → Environment Variables** (all can be enabled for Production and
    Preview). Never commit `.env.local`.
-3. Deploy.
+3. Deploy. If you already ran the earlier migration on this database, run
+   `supabase/migrations/0002_phase6_server_only_quota.sql` before the first
+   request after deploying — otherwise the quota functions remain callable by
+   signed-in browsers.
 4. In Supabase **Authentication → URL Configuration**, set **Site URL** to
    the deployment URL and add `<deployment-url>/auth/callback` to **Redirect
    URLs**.

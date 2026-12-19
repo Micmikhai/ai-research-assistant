@@ -91,7 +91,7 @@ export async function POST(request) {
   let quota;
 
   try {
-    quota = await consumeResearchQuota();
+    quota = await consumeResearchQuota(user.id);
   } catch (error) {
     console.error("Could not check rate limit:", error);
     return jsonError(
@@ -155,7 +155,7 @@ export async function POST(request) {
   } catch (error) {
     // The research call failed, so the reserved slot should not count.
     try {
-      await releaseResearchQuota(quota.requestId);
+      await releaseResearchQuota(user.id, quota.requestId);
     } catch (releaseError) {
       console.error("Could not release rate-limit slot:", releaseError);
     }
