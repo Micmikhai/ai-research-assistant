@@ -129,6 +129,33 @@
   color: var(--accent);
 }
 
+.auth-forgot {
+  margin: -6px 0 0;
+  text-align: right;
+  font-size: 13px;
+}
+
+.auth-secondary {
+  padding: 10px 14px;
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 600;
+  transition: border-color 150ms ease, color 150ms ease, opacity 150ms ease;
+}
+
+.auth-secondary:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.auth-secondary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 .auth-submit {
   margin-top: 4px;
   padding: 12px 18px;

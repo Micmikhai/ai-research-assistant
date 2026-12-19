@@ -8,8 +8,10 @@ per account using [Supabase](https://supabase.com).
 
 **Live app:** <https://ai-research-assistant-blond-nine.vercel.app>
 
-> **Invite-only:** new sign-ups are turned off in Supabase. Accounts are added
-> by an admin in the Supabase dashboard (see [Auth settings](#4-auth-settings-sign-ups-off)).
+> **Accounts:** self-serve email + password sign-up with email confirmation,
+> sign-in, and password reset. Production email delivery needs custom SMTP in
+> Supabase - see [Getting started](#getting-started) step 4 and
+> [`supabase/README.md`](./supabase/README.md).
 
 ## Features
 
@@ -24,8 +26,10 @@ per account using [Supabase](https://supabase.com).
   exchange to it, with the earlier exchanges passed along so follow-ups like
   "Show the skeptics' case" keep their subject in both the search and the
   answer. **New question** starts a fresh conversation.
-- **Email + password login** — Supabase Auth with cookie sessions; the home
-  page and every API route require a signed-in user.
+- **Email + password accounts** — self-serve sign-up with email confirmation,
+  sign-in, resend-confirmation, and a password-reset flow, all through Supabase
+  Auth with cookie sessions; the home page and every API route require a
+  signed-in user.
 - **Per-user rate limits** — 10 questions per rolling hour and 50 per rolling
   24 hours. A question that fails to research releases its slot. Quota
   functions run only through the server's service-role client, so signed-in
@@ -102,8 +106,11 @@ app/
   page.js                              Home (server): checks session, loads history, renders workspace
   layout.js                            Root layout, fonts, metadata, CSS imports
   login/page.js                        Login (server): redirects signed-in users to /
-  login/LoginForm.jsx                  Sign-in / sign-up form with friendly error messages
-  auth/callback/route.js               Exchanges a Supabase email-link code for a session cookie
+  login/LoginForm.jsx                  Sign-in / sign-up / password-reset request form
+  reset-password/page.js               Choose-new-password page (opened by a reset email link)
+  reset-password/ResetPasswordForm.jsx New password + confirm form
+  auth/callback/route.js               Exchanges a sign-up confirmation code for a session cookie
+  auth/reset/route.js                  Exchanges a password-reset code for a session cookie
   api/research/route.js                POST /api/research — auth, validation, quota, research, save
   api/conversations/route.js           GET /api/conversations — sidebar history list
   api/conversations/[id]/route.js      GET /api/conversations/[id] — one saved conversation
@@ -132,6 +139,7 @@ lib/
   supabase/server.js                   Server Supabase client + getCurrentUser()
   supabase/admin.js                    Service-role client (server only, rate-limit RPCs)
   supabase/proxy.js                    Session refresh and optimistic auth redirects
+  supabase/auth-callback.js            Shared code-exchange helper for the email link routes
 
 proxy.js                               Next.js 16 proxy (formerly middleware): runs supabase/proxy
 supabase/
@@ -202,24 +210,26 @@ key, and an OpenRouter API key.
    `consume_research_quota` / `release_research_quota` functions (callable
    only by `service_role` after 0002).
 
-4. **Auth settings (sign-ups off)**
+4. **Auth settings (email + password)**
 
-   The app is set up as invite-only:
+   In **Authentication → Sign In / Providers → Email**:
 
-   - **Authentication → Sign In / Providers → Email**: turn **Allow new users
-     to sign up** *off*. The "Create one" tab on `/login` will then show
-     "New sign-ups are turned off right now."
-   - **Confirm email**: if it is on, add users with **Auto Confirm User**
-     ticked so they can sign in immediately.
-   - **Add users:** **Authentication → Users → Add user → Create new user**,
-     enter an email and a password of at least 8 characters, and tick
-     **Auto Confirm User**.
-   - **URL Configuration:** set the **Site URL** to your app URL and add
-     `<your-app-url>/auth/callback` to **Redirect URLs** (keep
-     `http://localhost:3000` entries for local development).
+   - Turn **Allow new users to sign up** *on* so the "Create one" form works.
+   - Keep **Confirm email** *on* so addresses are verified before signing in.
+     Users get a confirmation link; unconfirmed users can request another from
+     the sign-in form.
+   - In **Authentication → Emails → SMTP Settings**, turn on **Enable Custom
+     SMTP** so confirmation and password-reset emails actually arrive.
+     Supabase's built-in sender is heavily rate limited. See
+     [`supabase/README.md`](./supabase/README.md#custom-smtp) for Resend and
+     Brevo values.
+   - In **Authentication → URL Configuration**, set **Site URL** to your app
+     URL and add both `<your-app-url>/auth/callback` and
+     `<your-app-url>/auth/reset` to **Redirect URLs** (keep the
+     `http://localhost:3000` versions for local development).
 
-   If you later want public sign-ups, turn "Allow new users to sign up" on;
-   the sign-up tab on `/login` will start working without code changes.
+   For local development without SMTP, you can turn **Confirm email** off; the
+   sign-up form then logs the user in immediately.
 
 5. **Run the dev server**
 
@@ -228,8 +238,8 @@ key, and an OpenRouter API key.
    ```
 
    On Windows PowerShell where `npm` may be blocked, use `npm.cmd run dev`.
-   Open <http://localhost:3000> — signed out, you land on `/login`. Sign in
-   with an account you added in step 4.
+   Open <http://localhost:3000> — signed out, you land on `/login`. Create an
+   account with the "Create one" link, or sign in with an existing one.
 
 > If the Supabase variables are missing, the app shows a "Connect Supabase"
 > setup screen instead of the workspace.
@@ -265,7 +275,8 @@ key, and an OpenRouter API key.
 | `/api/research` | `POST` | `200 { question, answer, sources, conversationId }` | Body: `{ question, conversationId? }`. Errors: `400` invalid body/question, `401` signed out, `429` rate limited with `Retry-After`, `502`/`504` model or search failure, `503` auth or rate-limit storage unavailable |
 | `/api/conversations` | `GET` | `200 { conversations: [{ id, title, updatedAt }] }` | Signed-in user's conversations, newest first (up to 50) |
 | `/api/conversations/[id]` | `GET` | `200 { conversation, messages: [{ id, question, answer, sources }] }` | `404 not_found` for invalid ids and conversations that do not belong to the caller |
-| `/auth/callback` | `GET` | Redirect to `/` | Exchanges a Supabase email-link code for a session; on failure redirects to `/login?error=link_failed` |
+| `/auth/callback` | `GET` | Redirect to `/` | Exchanges a Supabase sign-up confirmation code for a session; on failure redirects to `/login?error=link_failed` |
+| `/auth/reset` | `GET` | Redirect to `/reset-password` | Exchanges a Supabase password-reset code for a session; on failure redirects to `/login?error=link_failed` |
 
 Error responses have the shape `{ error: { message, code } }`. The browser
 shows `message` to the user, and `code` is available for debugging.
@@ -315,8 +326,10 @@ To deploy your own copy:
    request after deploying — otherwise the quota functions remain callable by
    signed-in browsers.
 4. In Supabase **Authentication → URL Configuration**, set **Site URL** to
-   the deployment URL and add `<deployment-url>/auth/callback` to **Redirect
-   URLs**.
+   the deployment URL and add both `<deployment-url>/auth/callback` and
+   `<deployment-url>/auth/reset` to **Redirect URLs**. Configure custom SMTP
+   under **Authentication → Emails → SMTP Settings** so confirmation and reset
+   emails deliver.
 5. Smoke test the live URL: signed-out `/` should redirect to `/login`,
    signed-out API calls should return `401`, and signing in should load your
    history.
@@ -332,11 +345,15 @@ Supabase side.
   all fail or run out of time and the app returns a friendly error while
   releasing the rate-limit slot. Free-tier OpenRouter accounts also have daily
   request caps that can affect busy production use.
-- **Sign-ups are intentionally disabled.** To add a user, use the Supabase
-  dashboard as described above.
-- **Email links need SMTP for production.** Supabase's built-in email sender
-  is heavily rate limited. If you re-enable sign-ups or use email links,
-  configure custom SMTP first.
+- **Email delivery needs custom SMTP in production.** Supabase's built-in
+  email sender is heavily rate limited and only meant for testing. Enable
+  custom SMTP (Resend, Brevo, SendGrid, etc.) under **Authentication → Emails
+  → SMTP Settings** before relying on confirmation or password-reset emails.
+- **Public sign-ups share the per-user quota.** Anyone can create an account,
+  so the per-account limits do not stop someone from registering multiple
+  accounts to consume OpenRouter/Tavily credits. Enable **CAPTCHA** (Cloudflare
+  Turnstile or hCaptcha) in Supabase Auth attack protection, or switch
+  sign-ups off if the app should stay invite-only.
 - **History saving is best-effort.** If the database write fails after the
   answer is generated, the user still sees the answer; the exchange just is
   not saved.

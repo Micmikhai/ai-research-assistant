@@ -55,21 +55,73 @@ Restart the dev server (`npm.cmd run dev`) after editing `.env.local`.
 
 In **Authentication → Sign In / Providers → Email**:
 
-- **Allow new users to sign up**: turn this **on** so the "Create account" form
-  on `/login` works. Turn it off only if you plan to add users by hand in the
-  Supabase dashboard (the login form's sign-up tab will then be rejected).
-- **Confirm email**: keep this **off** while testing locally so sign-up logs
-  you in immediately. If you turn it on, new users must click the email link
-  before they can sign in, and Supabase's built-in email sender is heavily
-  rate limited — configure custom SMTP (for example Resend) before relying on
-  it in production.
-- **Minimum password length**: 8 (the login form asks for at least 8).
+- **Allow new users to sign up**: turn this **on** so the "Create one" form on
+  `/login` works. Turn it off if you want an invite-only app (sign-ups will
+  then show "New sign-ups are turned off right now.").
+- **Confirm email**: turn this **on** for production so addresses are verified
+  before first sign-in. Turn it **off** only while testing locally without
+  SMTP — sign-up then logs the user straight in.
+- **Minimum password length**: 8 (the forms ask for at least 8).
+
+The app's email flows use PKCE codes, so the links point at server routes that
+exchange the code for a session cookie:
+
+- `/auth/callback` — sign-up confirmation → opens `/`
+- `/auth/reset` — password reset → opens `/reset-password`
+
+A failed or expired link redirects to `/login?error=link_failed`, which the
+form displays. Reset links only work in the browser that requested them (the
+PKCE verifier lives in that browser's cookies).
+
+### Custom SMTP
+
+Supabase's built-in email sender is heavily rate limited and only meant for
+testing. For real confirmation and password-reset emails, configure SMTP under
+**Authentication → Emails → SMTP Settings** (or **Project Settings → Auth →
+SMTP Settings**, depending on dashboard version) and enable **Custom SMTP**.
+
+Two common free options:
+
+**Resend** (recommended if you have a domain)
+
+- Verify your domain in Resend (add the DNS records it shows).
+- Host: `smtp.resend.com`
+- Port: `465`
+- Username: `resend`
+- Password: your Resend API key (`re_…`)
+- Sender email: an address on the verified domain, e.g. `mira@yourdomain.com`
+- Sender name: `Mira`
+
+**Brevo** (works with a single verified sender email, no domain required)
+
+- Verify a sender email under Senders in Brevo.
+- Host: `smtp-relay.brevo.com`
+- Port: `587`
+- Username / password: the SMTP login and SMTP key shown in Brevo's SMTP &
+  API settings
+- Sender email: the verified sender address
+- Sender name: `Mira`
+
+After saving, send a test email from the Supabase dashboard if offered, then
+check **Authentication → Emails → Templates** so the "Confirm signup" and
+"Reset password" templates match the app (sender name `Mira`).
 
 In **Authentication → URL Configuration**, set:
 
-- **Site URL**: `http://localhost:3000` for local development.
-- **Redirect URLs**: add your production URL once deployed, e.g.
-  `https://your-app.vercel.app/auth/callback`.
+- **Site URL**: your production URL once deployed, e.g.
+  `https://your-app.vercel.app` (keep `http://localhost:3000` for local work).
+- **Redirect URLs**: add `http://localhost:3000/auth/callback` and
+  `http://localhost:3000/auth/reset` while developing, plus
+  `https://your-app.vercel.app/auth/callback` and
+  `https://your-app.vercel.app/auth/reset` for production.
+
+### Public sign-up abuse
+
+Because anyone can register, per-account research limits do not stop someone
+from creating multiple accounts to spend your OpenRouter/Tavily credits.
+Consider turning on **CAPTCHA** (Cloudflare Turnstile or hCaptcha) under
+**Authentication → Attack Protection** (the app would also need to pass a
+`captchaToken` — see the Supabase Auth docs), and watch your provider usage.
 
 ## 5. Limits
 
@@ -95,8 +147,11 @@ service-role client; the browser cannot call the function directly.
    - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
    - `SUPABASE_SERVICE_ROLE_KEY` (server-only — do not prefix with `NEXT_PUBLIC_`)
 3. Deploy. Vercel detects Next.js automatically — no `vercel.json` needed.
-4. Copy the deployment URL and add it as a redirect URL in Supabase, and as
-   the Site URL for production.
+4. Copy the deployment URL and add it as the Site URL for production in
+   Supabase (Authentication → URL Configuration), and add both
+   `<deployment-url>/auth/callback` and `<deployment-url>/auth/reset` as
+   Redirect URLs. Configure custom SMTP (see section 4) so confirmation and
+   reset emails deliver.
 
 ## Security notes
 
@@ -112,3 +167,6 @@ service-role client; the browser cannot call the function directly.
 - Security headers (CSP, frame blocking, nosniff, referrer and permissions
   policies) and private/no-store caching for per-user pages and API responses
   are configured in `next.config.mjs`.
+- Email links exchange their one-time code for a session only at our fixed
+  routes (`/auth/callback`, `/auth/reset`); the destination path is fixed by
+  the route, so the link parameters cannot cause an open redirect.
