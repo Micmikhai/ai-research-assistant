@@ -4,7 +4,7 @@ import { AppError } from "@/lib/server/errors";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { getCurrentUser } from "@/lib/supabase/server";
 import { consumeResearchQuota, releaseResearchQuota } from "@/lib/server/rate-limit";
-import { saveExchange } from "@/lib/server/history";
+import { saveExchange, getConversation } from "@/lib/server/history";
 
 /* ==========================================================================
    POST /api/research
@@ -116,7 +116,21 @@ export async function POST(request) {
   }
 
   try {
-    const result = await runResearch(question);
+    // Follow-up questions need the earlier exchanges of this conversation so
+    // the search and the prompt know what the user is referring to. Loading
+    // history is best-effort: if it fails, the question is answered standalone.
+    let history = [];
+
+    if (conversationId) {
+      try {
+        const existing = await getConversation(user.id, conversationId);
+        history = existing?.messages ?? [];
+      } catch (historyError) {
+        console.error("Could not load conversation context:", historyError);
+      }
+    }
+
+    const result = await runResearch(question, { history });
 
     // Saving is best-effort: if history storage fails, the user still gets
     // their answer. The error is logged for us to investigate.

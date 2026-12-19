@@ -21,19 +21,25 @@ per account using [Supabase](https://supabase.com).
   in the sidebar, and reloads from the server on refresh or after signing in
   on another device.
 - **Follow-up questions** — asking while a conversation is open adds another
-  exchange to it; **New question** starts a fresh conversation.
+  exchange to it, with the earlier exchanges passed along so follow-ups like
+  "Show the skeptics' case" keep their subject in both the search and the
+  answer. **New question** starts a fresh conversation.
 - **Email + password login** — Supabase Auth with cookie sessions; the home
   page and every API route require a signed-in user.
 - **Per-user rate limits** — 10 questions per rolling hour and 50 per rolling
   24 hours. A question that fails to research releases its slot.
-- **Fallback model chain** — if one OpenRouter model is rate limited or returns
-  an empty response, the next configured model is tried.
-- **Responsive workspace** — three-column light "paper" theme (sidebar,
-  conversation, sources) that collapses cleanly on mobile.
+- **Fallback model chain** — if one OpenRouter model is rate limited, times out,
+  or returns an empty response, the next configured model is tried. Hidden
+  reasoning is switched off where an endpoint allows it, and kept at low effort
+  with a larger token cap where an endpoint requires reasoning. The chain
+  shares one time budget so it finishes inside the route's 60s limit.
+- **Responsive workspace** — dark three-column theme (sidebar, conversation,
+  sources) that collapses cleanly on mobile, with sources moving below the
+  thread on narrower screens.
 
-Some sidebar and thread blocks are static design placeholders and carry a
-**Preview** badge: the "Where I'm less sure" block, suggestion chips, "My
-notes", and the sidebar Projects area.
+The "Where I'm less sure" block is a static placeholder and carries a
+**Preview** badge. Suggestion chips are live: they submit their question as a
+follow-up.
 
 ## How it works
 
@@ -295,8 +301,9 @@ Supabase side.
 ## Notes and limitations
 
 - **Free OpenRouter models are shared and intermittent.** A model may be rate
-  limited or return an empty response; the fallback chain retries the next
-  one, but occasionally all fail and the app returns a friendly error while
+  limited, slow, or return an empty response; the fallback chain tries the next
+  one (and retries reasoning-only endpoints at low effort), but occasionally
+  all fail or run out of time and the app returns a friendly error while
   releasing the rate-limit slot. Free-tier OpenRouter accounts also have daily
   request caps that can affect busy production use.
 - **Sign-ups are intentionally disabled.** To add a user, use the Supabase
