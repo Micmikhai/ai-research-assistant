@@ -37,9 +37,7 @@ per account using [Supabase](https://supabase.com).
   sources) that collapses cleanly on mobile, with sources moving below the
   thread on narrower screens.
 
-The "Where I'm less sure" block is a static placeholder and carries a
-**Preview** badge. Suggestion chips are live: they submit their question as a
-follow-up.
+Suggestion chips are live: they submit their question as a follow-up.
 
 ## How it works
 
@@ -111,7 +109,7 @@ app/
 
 components/
   ResearchAssistant.jsx                Client container: thread state, active conversation, history
-  Sidebar.jsx                          History list, account card, sign-out, Preview placeholders
+  Sidebar.jsx                          History list, dismissible tip, account card, sign-out
   ChatThread.jsx                       Renders exchanges, loading and error states
   Composer.jsx                         Question input and submit button
   SourcesPanel.jsx                     Right rail: numbered sources for the latest answer
@@ -314,8 +312,6 @@ Supabase side.
 - **History saving is best-effort.** If the database write fails after the
   answer is generated, the user still sees the answer; the exchange just is
   not saved.
-- **Preview UI blocks are static.** "Where I'm less sure", suggestion chips,
-  "My notes", and the sidebar Projects area are placeholders.
 
 ## Scripts
 

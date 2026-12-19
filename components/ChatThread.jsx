@@ -5,8 +5,7 @@ import { useEffect, useRef } from "react";
 /* ==========================================================================
    CHAT THREAD
    Renders the conversation: the user's question bubble, Mira's answer with
-   clickable citation chips, and the loading/error states. The uncertainty
-   callout and suggestion chips are placeholders for later behavior.
+   clickable citation chips, suggestion chips, and the loading/error states.
    ========================================================================== */
 
 const CITATION_PATTERN = /\[(\d{1,2})\]/g;
@@ -109,17 +108,6 @@ function AssistantReply({
               onCitationClick={onCitationClick}
             />
           ))}
-        </div>
-
-        <div className="uncertainty-card">
-          <div className="uncertainty-heading">
-            <span>Where I&apos;m less sure</span>
-            <span className="preview-badge">Preview</span>
-          </div>
-          <p>
-            This is where Mira will flag conflicting evidence, thin sourcing,
-            and open questions.
-          </p>
         </div>
 
         <div
